@@ -1,4 +1,4 @@
-# daily_xau_report.ps1 — daily XAUUSD report from the TAI EA journal and MT5 logs (read-only).
+# daily_xau_report.ps1 - daily XAUUSD report from the TAI EA journal and MT5 logs (read-only).
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\daily_xau_report.ps1 [-Day 2026.12.28] [-Magic 2026006]
 # -Day is the SERVER date (MetaQuotes-Demo: UTC+2, UTC+3 in summer). Default: last day that has a DAILY_SUMMARY,
 # otherwise today's server date. Writes daily_reports\xau_<day>.md next to tools\ and prints it.
@@ -27,12 +27,12 @@ $dayRows = @($rows | Where-Object { $_.time.StartsWith($Day) })
 $summary = $rows | Where-Object { $_.ev -eq 'DAILY_SUMMARY' -and $_.d -match ('day=' + [regex]::Escape($Day)) } | Select-Object -Last 1
 
 $out = New-Object System.Collections.Generic.List[string]
-$out.Add('# XAUUSD kunlik hisobot — server sanasi ' + $Day)
+$out.Add('# XAUUSD kunlik hisobot - server sanasi ' + $Day)
 $out.Add('')
 $out.Add('*Avtomatik: tools/daily_xau_report.ps1. Manba: TAI EA jurnali (magic ' + $Magic + ') va MT5 loglari. Faqat DEMO.*')
 $out.Add('')
 $init = $rows | Where-Object { $_.ev -eq 'INIT' } | Select-Object -Last 1
-if ($init) { $out.Add('- Oxirgi ishga tushish: ' + $init.time + ' — ' + $init.d) }
+if ($init) { $out.Add('- Oxirgi ishga tushish: ' + $init.time + ' - ' + $init.d) }
 $hb = $dayRows | Where-Object { $_.ev -eq 'HEARTBEAT' }
 $out.Add('- HEARTBEAT (M15 bar) soni: ' + @($hb).Count + ($(if (@($hb).Count) { ' ; oxirgisi ' + ($hb | Select-Object -Last 1).time + ' ' + ($hb | Select-Object -Last 1).d } else { '' })))
 if ($summary) { $out.Add('- DAILY_SUMMARY: ' + $summary.d) } else { $out.Add('- DAILY_SUMMARY: hali yozilmagan (keyingi kun birinchi tickida yoziladi)') }
@@ -45,7 +45,7 @@ $out.Add('')
 $out.Add('## Signallar, qog''oz va real savdolar')
 $tr = $dayRows | Where-Object { $_.ev -match '^(SIGNAL|PAPER_ENTRY|PAPER_EXIT|ENTRY|ENTRY_FAILED|DEAL_IN|EXIT|SKIP|SKIP_LOT|RECOVERED_POSITION|RECOVERED_PAPER)$' }
 foreach ($x in $tr) { $out.Add('- ' + $x.time + ' **' + $x.ev + '** ' + $x.d) }
-if (-not $tr) { $out.Add('- Signal yo''q → NO TRADE.') }
+if (-not $tr) { $out.Add('- Signal yo''q -> NO TRADE.') }
 $out.Add('')
 $out.Add('## Xatolar va ogohlantirishlar')
 $err = @($dayRows | Where-Object { $_.ev -match 'FAILED|ERROR|WARNING|CONNECTION_LOST|CONNECTION_RESTORED|HALT|AUTOTRADE_BLOCKED|EMERGENCY' })
