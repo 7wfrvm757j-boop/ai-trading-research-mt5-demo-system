@@ -25,7 +25,7 @@
 //|    existing positions of this magic are recovered, never doubled. |
 //+------------------------------------------------------------------+
 #property copyright "TRADING_AI_PROJECT"
-#property version   "0.21"
+#property version   "0.22"
 #property description "TAI XAUUSD v0.2 — paper mode by default; demo/tester only"
 
 #include <TAI\TAI_Risk.mqh>
@@ -91,7 +91,8 @@ void   GvAdd(const string k, const double v) { GvSet(k, GvGet(k) + v); }
 
 void Log(const string ev, const string details)
   {
-   if(g_tester && ev != "ENTRY_FAILED") return;      // keep tester fast; failures still visible
+   // keep tester fast; failures and risk evidence are still written (TESTER_ journal, not during optimization)
+   if(g_tester && ev != "ENTRY_FAILED" && ev != "SL_ADJUSTED" && ev != "SL_ADJUST_FAILED" && ev != "RISK_CHECK") return;
    g_journal.Write(ev, _Symbol, details);
   }
 
@@ -266,6 +267,38 @@ int SignalOrb(double &slPrice, string &info)
    return(dir);
   }
 
+// Slippage guard (found in the real-tick test 2026-12-28: max actual risk 0.587%).
+// SL/TP are sent relative to the quoted price; if the fill is worse, the stop distance from the
+// fill grows and so does the risk. Re-anchor SL/TP to the actual open price so the planned
+// distance (and therefore risk <= InpRiskPct <= 0.5%) holds.
+void ReanchorStops(const ENUM_ORDER_TYPE type, const double dist, double &fill, double &sl, double &tp)
+  {
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+     {
+      ulong t = PositionGetTicket(i);
+      if(t == 0 || PositionGetInteger(POSITION_MAGIC) != InpMagic || PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
+      double open = PositionGetDouble(POSITION_PRICE_OPEN);
+      double cur  = PositionGetDouble(POSITION_SL);
+      if(open > 0) fill = open;
+      if(cur > 0 && MathAbs(open - cur) <= dist + _Point) return;      // within plan
+      double nsl = NormalizeDouble(type == ORDER_TYPE_BUY ? open - dist : open + dist, _Digits);
+      double ntp = NormalizeDouble(type == ORDER_TYPE_BUY ? open + InpRR * dist : open - InpRR * dist, _Digits);
+      bool ok = g_trade.PositionModify(t, nsl, ntp);
+      if(!ok)
+        {
+         // could not tighten: the trade would break the risk cap -> close it
+         Log("SL_ADJUST_FAILED", StringFormat("ticket=%I64u retcode=%u -> closing", t, g_trade.ResultRetcode()));
+         g_trade.PositionClose(t);
+         GvAdd("cErr", 1);
+         return;
+        }
+      Log("SL_ADJUSTED", StringFormat("ticket=%I64u open=%s sl %s->%s tp->%s", t, DoubleToString(open, _Digits),
+          DoubleToString(cur, _Digits), DoubleToString(nsl, _Digits), DoubleToString(ntp, _Digits)));
+      sl = nsl; tp = ntp;
+      return;
+     }
+  }
+
 bool SendOrder(const ENUM_ORDER_TYPE type, const double lots, const double dist, double &fill, double &sl, double &tp)
   {
    for(int attempt = 0; attempt < 3; attempt++)
@@ -277,7 +310,15 @@ bool SendOrder(const ENUM_ORDER_TYPE type, const double lots, const double dist,
       bool ok = (type == ORDER_TYPE_BUY) ? g_trade.Buy(lots, _Symbol, 0, sl, tp, "TAI XAU v0.2")
                                          : g_trade.Sell(lots, _Symbol, 0, sl, tp, "TAI XAU v0.2");
       uint rc = g_trade.ResultRetcode();
-      if(ok && (rc == TRADE_RETCODE_DONE || rc == TRADE_RETCODE_PLACED)) { fill = g_trade.ResultPrice(); return(true); }
+      if(ok && (rc == TRADE_RETCODE_DONE || rc == TRADE_RETCODE_PLACED))
+        {
+         fill = g_trade.ResultPrice();
+         ReanchorStops(type, dist, fill, sl, tp);
+         double riskPct = lots * MathAbs(fill - sl) * SymbolInfoDouble(_Symbol, SYMBOL_TRADE_CONTRACT_SIZE) / AccountInfoDouble(ACCOUNT_BALANCE) * 100.0;
+         Log("RISK_CHECK", StringFormat("open=%s sl=%s lots=%.2f risk_pct=%.4f cap=%.2f %s", DoubleToString(fill, _Digits),
+             DoubleToString(sl, _Digits), lots, riskPct, TAI_HARD_MAX_RISK_PCT, riskPct > TAI_HARD_MAX_RISK_PCT + 1e-6 ? "OVER_CAP" : "ok"));
+         return(true);
+        }
       if(rc != TRADE_RETCODE_REQUOTE && rc != TRADE_RETCODE_PRICE_CHANGED && rc != TRADE_RETCODE_PRICE_OFF) break;
      }
    return(false);
