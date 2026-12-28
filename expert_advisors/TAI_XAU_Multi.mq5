@@ -14,7 +14,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.53"
+#property version "0.54"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..6 = run only this setup, 0 = use switches
@@ -45,6 +45,9 @@ input int    InpEndHour      = 21;
 input int    InpMaxSpreadPts = 40;
 input int    InpNewsMin      = 30;    // live: no entries this many minutes around high-impact USD news
 input long   InpMagic        = 2026200;
+input double InpGoalUsd      = 0;     // live: analyst orders (magic 2026103..2026109) close together at this profit, 0 = off
+input double InpGoalStop     = 15;    // stop for the day once their closed result is at or below minus this
+input string InpGoalEnd      = "";    // server time "yyyy.mm.dd hh:mi": close and delete all of them, no effect on later days
 
 CTrade   g_tr;
 int      hA5, hA15, hE50, hE200;
@@ -90,21 +93,64 @@ int OnInit()
       g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
       g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
       Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
-      J("INIT", StringFormat("MULTI v0.53 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
-        InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpUseImpulse, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
+      J("INIT", StringFormat("MULTI v0.54 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%% goal=%.0f until=%s",
+        InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpUseImpulse, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct, InpGoalUsd, InpGoalEnd));
       EventSetTimer(2);
       Panel();
      }
    return(INIT_SUCCEEDED);
   }
 
+bool GoalMine(const long m) { return(m >= 2026103 && m <= 2026109); }
+
+// Analyst orders only: take the day's goal, stop after a loss, finish at the end time.
+void Goal(string &line)
+  {
+   line = "";
+   datetime end = StringToTime(InpGoalEnd), d0 = end - end % 86400;
+   if(g_tester || InpGoalUsd <= 0 || InpGoalEnd == "" || TimeCurrent() < d0 || TimeCurrent() >= d0 + 86400) return;
+   double done = 0, open = 0; int np = 0, no = 0;
+   if(!HistorySelect(d0, TimeCurrent() + 60)) return;
+   for(int i = HistoryDealsTotal() - 1; i >= 0; i--)
+     {
+      ulong t = HistoryDealGetTicket(i);
+      if(GoalMine(HistoryDealGetInteger(t, DEAL_MAGIC))) done += HistoryDealGetDouble(t, DEAL_PROFIT) + HistoryDealGetDouble(t, DEAL_SWAP) + HistoryDealGetDouble(t, DEAL_COMMISSION);
+     }
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+     {
+      ulong t = PositionGetTicket(i);
+      if(t && GoalMine(PositionGetInteger(POSITION_MAGIC)) && PositionGetString(POSITION_SYMBOL) == _Symbol) { np++; open += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP); }
+     }
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     { ulong o = OrderGetTicket(i); if(o && GoalMine(OrderGetInteger(ORDER_MAGIC)) && OrderGetString(ORDER_SYMBOL) == _Symbol) no++; }
+   bool hit = done + open >= InpGoalUsd, late = TimeCurrent() >= end, lost = done <= -InpGoalStop;
+   line = StringFormat("Bugungi maqsad +%.0f $: yopilgan %+.2f, ochiq %+.2f, kutuvchi %d", InpGoalUsd, done, open, no);
+   if(hit) line += "  BAJARILDI"; else if(lost) line += "  TO'XTATILDI"; else if(late) line += "  VAQT TUGADI";
+   if(hit || late)
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+        {
+         ulong t = PositionGetTicket(i);
+         if(t && GoalMine(PositionGetInteger(POSITION_MAGIC)) && PositionGetString(POSITION_SYMBOL) == _Symbol)
+            J(g_tr.PositionClose(t) ? "GOAL_CLOSE" : "GOAL_CLOSE_FAILED", StringFormat("ticket=%I64u closed=%.2f open=%.2f %s", t, done, open, hit ? "goal" : "time"));
+        }
+   if(hit || late || lost)
+      for(int i = OrdersTotal() - 1; i >= 0; i--)
+        {
+         ulong o = OrderGetTicket(i);
+         if(o && GoalMine(OrderGetInteger(ORDER_MAGIC)) && OrderGetString(ORDER_SYMBOL) == _Symbol)
+            J(g_tr.OrderDelete(o) ? "GOAL_DELETE" : "GOAL_DELETE_FAILED", StringFormat("order=%I64u closed=%.2f %s", o, done, hit ? "goal" : lost ? "loss" : "time"));
+        }
+  }
+
 void OnDeinit(const int reason) { if(!g_tester) { EventKillTimer(); ObjectsDeleteAll(0, "TAIV_"); ObjectsDeleteAll(0, "TAIP_"); ObjectsDeleteAll(0, "TAIT_"); } }
 void OnTimer()
   {
+   string gl; Goal(gl);
    static datetime drawn = 0; static int tries = 0;
    datetime b = iTime(_Symbol, PERIOD_M5, 0);
    if(b != drawn || tries < 5) { DrawAnalysis(); if(b != drawn) tries = 0; else tries++; drawn = b; }   // a few redraws while history loads
    Panel();
+   if(gl != "") { PLine(12, gl, C'255,200,90'); ChartRedraw(0); }
    static datetime shot = 0;
    if(b != shot && tries >= 3) { shot = b; ChartScreenShot(0, "TAI_analyst\\live.png", 1840, 900, ALIGN_RIGHT); }   // latest view, overwritten every bar
   }
