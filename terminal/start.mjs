@@ -1,0 +1,7 @@
+// Keeps the terminal running: restarts it when it exits, and when it stops answering. node start.mjs
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DATA = process.env.TERMINAL_DATA || path.join(HERE, 'data'), PORT = +(process.env.PORT || JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8')).port); fs.mkdirSync(DATA, { recursive: true });
+const log = m => { const l = `${new Date().toISOString()} ${m}\n`; process.stdout.write(l); fs.appendFileSync(path.join(DATA, 'supervisor.log'), l); }; let child, wait = 1000, bad = 0, born = 0;
+function up() { born = Date.now(); child = spawn(process.execPath, [path.join(HERE, 'server.mjs')], { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true }); log(`server started pid ${child.pid}`); child.on('exit', c => { wait = Date.now() - born > 60000 ? 1000 : Math.min(wait * 2, 60000); log(`server exited (${c}), restart in ${wait} ms`); setTimeout(up, wait); }); }
+setInterval(async () => { if (Date.now() - born < 8000) return; try { const r = await fetch(`http://127.0.0.1:${PORT}/api/state`, { signal: AbortSignal.timeout(4000) }), j = await r.json(); bad = Date.now() - j.now < 15000 ? 0 : bad + 1; } catch { bad++; } if (bad >= 3) { bad = 0; log('server does not answer, stopping it'); child.kill(); } }, 5000);
+up();
