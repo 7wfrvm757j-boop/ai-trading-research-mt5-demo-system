@@ -45,3 +45,13 @@ Qoida: M5 sham diapazoni ≥ X·ATR, tanasi ≥60%, so'nggi 12 bar tubi/cho'qqis
 | 1.8 | 1.0 | 20 | 314 / −215.04 / 0.93 | 119 / +51.98 / 1.05 |
 
 16 sinovdan 15 tasi zararli; hech bir sozlama ikkala davrda foydali emas.
+
+## Faqat NY + PDHL (SWEEP, LONDON, CRT o'chirildi) — demo'da 2026-12-28 kechqurundan
+Haqiqiy tick, v0.50, risk 25 USD, IMPULS aniq o'chiq:
+
+| Yopish | 2025-12…2026-08 | 2026-09…12-27 |
+|---|---|---|
+| **20 USD (tanlandi)** | 324 savdo, +145.30, PF 1.05, DD 12.5% | 139 savdo, +243.68, PF 1.20, DD 4.5% |
+| 30 USD | 317 savdo, −44.98, PF 0.99, DD 17.4% | 137 savdo, +361.31, PF 1.28, DD 4.1% |
+
+Cheklov: usullar shu ma'lumotning o'zida tanlangan, ustunlik juda kichik; bu isbot emas. Birinchi urinish yaroqsiz edi: preset'da IMPULS parametrlari yozilmagani uchun MT5 oldingi optimallash sozlamalarini qo'shgan.
