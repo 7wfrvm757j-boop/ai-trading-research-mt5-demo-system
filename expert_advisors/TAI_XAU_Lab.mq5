@@ -178,8 +178,8 @@ void OnTick()
          if(pos) return;
          double f50 = B(hF50, 1), f200 = B(hF200, 1), rg = r[0].high - r[0].low;
          if(rg < 0.8 * g_a5) return;
-         if(f50 > f200 && r[0].close > f50 && r[0].close > r[0].open && r[1].close < r[1].open && r[0].close >= r[1].open && r[0].open <= r[1].close) GoSL(1, r[0].low - 0.1 * g_a5);
-         if(f50 < f200 && r[0].close < f50 && r[0].close < r[0].open && r[1].close > r[1].open && r[0].close <= r[1].open && r[0].open >= r[1].close) GoSL(-1, r[0].high + 0.1 * g_a5 + SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID));
+         if(f50 > f200 && r[0].close > f50 && r[0].close > r[0].open && r[1].close < r[1].open && r[0].close >= r[1].open && r[0].open <= r[1].close + 0.3 * g_a5) GoSL(1, r[0].low - 0.1 * g_a5);
+         if(f50 < f200 && r[0].close < f50 && r[0].close < r[0].open && r[1].close > r[1].open && r[0].close <= r[1].open && r[0].open >= r[1].close - 0.3 * g_a5) GoSL(-1, r[0].high + 0.1 * g_a5 + SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID));
          return;
         }
       if(InpMode < 13)
