@@ -7,9 +7,14 @@
 //| 6 pullback to M5 EMA20 that holds, trend side                    |
 //| 7 stretch 2.5 ATR from M5 EMA20, M1 reversal bar                 |
 //| 8 impulse bar, then limit at 50% retrace, impulse direction      |
+//| Modes 9-12: stop from the pattern, target = InpTP * stop          |
+//| 9 M15 false break of the Asia range (00-09 server)               |
+//| 10 M15 false break of the London range (10:00-16:30)             |
+//| 11 M15 false break of the 24h high/low                           |
+//| 12 15-min opening range retest at 03,09,10,15:30,16:30 server    |
 //+------------------------------------------------------------------+
 #property copyright "TRADING_AI demo research"
-#property version   "0.10"
+#property version   "0.20"
 #property strict
 #include <Trade\Trade.mqh>
 input int    InpMode      = 1;
@@ -48,6 +53,58 @@ void Go(const int d)
    if(d > 0 ? g_tr.Buy(lot, _Symbol, 0, sl, tp) : g_tr.Sell(lot, _Symbol, 0, sl, tp)) { g_n++; g_limDir = 0; }
   }
 
+void GoSL(const int d, double sl)
+  {
+   double a = SymbolInfoDouble(_Symbol, SYMBOL_ASK), b = SymbolInfoDouble(_Symbol, SYMBOL_BID), e = d > 0 ? a : b, sd = (e - sl) * d;
+   if(sd < 0 || a - b > 0.40) return;
+   sd = MathMax(1.5, sd);
+   double lot = MathMin(InpMaxLot, MathFloor(InpRiskUsd / ((sd + a - b) * 100.0) * 100.0 + 1e-9) / 100.0);
+   if(lot < 0.01) return;
+   sl = NormalizeDouble(e - d * sd, 2); double tp = NormalizeDouble(e + d * InpTP * sd, 2);
+   if(d > 0 ? g_tr.Buy(lot, _Symbol, 0, sl, tp) : g_tr.Sell(lot, _Symbol, 0, sl, tp)) g_n++;
+  }
+
+bool Range(const datetime from, const datetime to, double &hi, double &lo)   // [from, to) on M5
+  {
+   MqlRates q[]; int n = CopyRates(_Symbol, PERIOD_M5, from, to - 1, q); if(n < 3) return(false);
+   hi = q[0].high; lo = q[0].low; for(int i = 1; i < n; i++) { hi = MathMax(hi, q[i].high); lo = MathMin(lo, q[i].low); }
+   return(true);
+  }
+
+void Levels()                                    // modes 9..12, once per new M5 bar
+  {
+   datetime now = g_b5, day = now - now % 86400; double hi = 0, lo = 0;
+   if(InpMode == 12)
+     {
+      int op[5] = {10800, 32400, 36000, 55800, 59400};
+      for(int k = 0; k < 5; k++)
+        {
+         datetime o = day + op[k]; MqlRates q[]; ArraySetAsSeries(q, false);
+         if(now < o + 1500 || now > o + 10800) continue;
+         int n = CopyRates(_Symbol, PERIOD_M5, o, now - 1, q);
+         if(n < 5 || q[0].time != o) continue;
+         hi = MathMax(q[0].high, MathMax(q[1].high, q[2].high)); lo = MathMin(q[0].low, MathMin(q[1].low, q[2].low));
+         int brk = 0;
+         for(int i = 3; i < n; i++)
+           {
+            int sg = (brk > 0 && q[i].low <= hi + 0.1 * g_a5 && q[i].close > hi) ? 1 : (brk < 0 && q[i].high >= lo - 0.1 * g_a5 && q[i].close < lo) ? -1 : 0;
+            if(sg != 0) { if(i == n - 1) { GoSL(sg, (hi + lo) / 2.0); return; } break; }
+            brk = q[i].close > hi ? 1 : q[i].close < lo ? -1 : 0;
+           }
+        }
+      return;
+     }
+   if(now % 900 != 0) return;
+   MqlRates b[]; if(CopyRates(_Symbol, PERIOD_M15, 1, 1, b) != 1) return;
+   bool ok = false;
+   if(InpMode == 9)  ok = b[0].time >= day + 32400 && Range(day, day + 32400, hi, lo);
+   if(InpMode == 10) ok = b[0].time >= day + 59400 && Range(day + 36000, day + 59400, hi, lo);
+   if(InpMode == 11) ok = Range(b[0].time - 86400, b[0].time, hi, lo);
+   if(!ok) return;
+   if(b[0].high > hi && b[0].close < hi && b[0].open < hi) GoSL(-1, b[0].high + 0.1 * g_a15);
+   else if(b[0].low < lo && b[0].close > lo && b[0].open > lo) GoSL(1, b[0].low - 0.1 * g_a15);
+  }
+
 void OnTick()
   {
    datetime b1 = iTime(_Symbol, PERIOD_M1, 0); bool new1 = b1 != g_b1; g_b1 = b1;
@@ -71,6 +128,7 @@ void OnTick()
       int from = (InpMode == 4 || InpMode == 5) ? 1 : 0;        // sweep levels exclude the newest bar
       g_hh = r[from].high; g_ll = r[from].low;
       for(int i = from + 1; i < from + 24; i++) { g_hh = MathMax(g_hh, r[i].high); g_ll = MathMin(g_ll, r[i].low); }
+      if(InpMode >= 9) { if(!pos && TimeCurrent() - g_out >= InpCool * 300) Levels(); return; }
       if(InpMode == 6 && !pos && TimeCurrent() - g_out >= InpCool * 300 && g_bias != 0)
         {
          double body = (r[0].close - r[0].open) * g_bias;
@@ -83,7 +141,7 @@ void OnTick()
          if(rg >= 1.8 * B(hA5, 2) && MathAbs(bd) >= 0.6 * rg) { g_limDir = bd > 0 ? 1 : -1; g_lim = (r[0].high + r[0].low) / 2.0; g_limEnd = TimeCurrent() + 1800; }
         }
      }
-   if(!g_ok || pos || TimeCurrent() - g_out < InpCool * 300) return;
+   if(InpMode >= 9 || !g_ok || pos || TimeCurrent() - g_out < InpCool * 300) return;
    double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK), bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
    if(InpMode <= 3)
      {
