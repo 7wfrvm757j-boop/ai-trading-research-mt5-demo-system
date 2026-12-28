@@ -14,7 +14,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.52"
+#property version "0.53"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..6 = run only this setup, 0 = use switches
@@ -90,7 +90,7 @@ int OnInit()
       g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
       g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
       Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
-      J("INIT", StringFormat("MULTI v0.52 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
+      J("INIT", StringFormat("MULTI v0.53 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
         InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpUseImpulse, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
       EventSetTimer(2);
       Panel();
@@ -444,18 +444,37 @@ void DrawAnalysis()
       VSeg("TAIV_nysl", now, mid, right, mid, C'255,90,90', STYLE_DOT);
       VTxt("TAIV_nyslt", right, mid, StringFormat("SL %.2f", mid), C'255,90,90', 8);
      }
-   // pending orders waiting at the broker
+   // pending orders at the broker: the nearest one gets stop and target boxes, the others a label
+   double oh = 0, ol = 0; ulong near = 0; double nd = 0;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
       ulong o = OrderGetTicket(i);
       if(o == 0 || OrderGetString(ORDER_SYMBOL) != _Symbol) continue;
-      double op = OrderGetDouble(ORDER_PRICE_OPEN); bool sell = OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_LIMIT || OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_STOP;
-      VTxt("TAIV_ord" + IntegerToString(i), now + 600, op + 0.3 * atr, StringFormat("KUTUVCHI %s %.2f", sell ? "SELL" : "BUY", op), C'255,200,90', 9);
+      double op = OrderGetDouble(ORDER_PRICE_OPEN);
+      if(near == 0 || MathAbs(op - px) < nd) { near = o; nd = MathAbs(op - px); }
+     }
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      ulong o = OrderGetTicket(i);
+      if(o == 0 || OrderGetString(ORDER_SYMBOL) != _Symbol) continue;
+      double op = OrderGetDouble(ORDER_PRICE_OPEN), os = OrderGetDouble(ORDER_SL), ot = OrderGetDouble(ORDER_TP), lt = OrderGetDouble(ORDER_VOLUME_CURRENT);
+      bool sell = OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_LIMIT || OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_STOP;
+      string w = sell ? "SELL" : "BUY";
+      if(o != near || os <= 0 || ot <= 0) { VTxt("TAIV_ord" + IntegerToString(i), now + 600, op + 0.3 * atr, StringFormat("KUTUVCHI %s %.2f", w, op), C'255,200,90', 9); continue; }
+      oh = MathMax(os, ot); ol = MathMin(os, ot);
+      VRect("TAIV_osl", now + 300, op, right, os, C'105,38,32'); VRect("TAIV_otp", now + 300, op, right, ot, C'20,80,60');
+      VSeg("TAIV_oen", now - 300 * 6, op, right, op, C'255,200,90', STYLE_SOLID, 2);
+      VTxt("TAIV_ot1", now + 600, op + (os - op) * 0.25, StringFormat("%s KIRISH %.2f  (%.2f lot)", w, op, lt), clrWhite, 10);
+      VTxt("TAIV_ot2", now + 600, op + (os - op) * 0.75, StringFormat("SL %.2f  (-%.1f $)", os, MathAbs(os - op) * lt * 100.0), C'255,150,140', 9);
+      VTxt("TAIV_ot3", now + 600, op + (ot - op) * 0.85, StringFormat("FOYDA %.2f  (+%.1f $)", ot, MathAbs(ot - op) * lt * 100.0), C'130,240,190', 9);
+      VSeg("TAIV_oa1", now, px, now + 300 * 5, op, C'255,200,90', STYLE_DOT, 1, false, OBJ_ARROWED_LINE);
+      VSeg("TAIV_oa2", now + 300 * 5, op, now + 300 * 12, ot, C'130,240,190', STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
      }
    // vertical range: visible candles plus today's New York entry boxes
    int vis = (int)MathMin(n, MathMax(60, ChartGetInteger(0, CHART_VISIBLE_BARS))); double vh = r[n - 1].high, vl = r[n - 1].low;
    for(int i = n - vis; i < n; i++) { vh = MathMax(vh, r[i].high); vl = MathMin(vl, r[i].low); }
    if(nh > 0) { vh = MathMax(vh, nh + 0.7 * (nh - nl)); vl = MathMin(vl, nl - 0.7 * (nh - nl)); }
+   if(oh > 0) { vh = MathMax(vh, oh); vl = MathMin(vl, ol); }
    double pad = 0.04 * (vh - vl);
    ChartSetInteger(0, CHART_SCALEFIX, true); ChartSetDouble(0, CHART_FIXED_MAX, vh + pad); ChartSetDouble(0, CHART_FIXED_MIN, vl - pad);
    ObjectsDeleteAll(0, "TAIP_");                  // the panel is rebuilt on top of the drawings
