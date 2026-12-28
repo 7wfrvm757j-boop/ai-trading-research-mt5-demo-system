@@ -28,14 +28,16 @@ MT5 bilan **mos keldi**: 293 savdo, net +682.74, PF 1.17.
 
 | Bo'lim | Savdo | Win | PF | Expectancy (R) | Bootstrap 95% CI | p (bir tomonlama) | Net USD | Swap |
 |---|---|---|---|---|---|---|---|---|
-| ALL | 293 | 38.2% | 1.17 | +0.092 | [−0.022, +0.216] | 0.097 | +682.74 | −35.03 |
-| TRAIN 2023–2024 | 182 | 37.4% | 1.14 | +0.077 | [−0.069, +0.258] | 0.20 | +348.30 | −27.29 |
-| VALID 2025 | 71 | 42.3% | 1.36 | +0.162 | [−0.068, +0.443] | 0.11 | +299.78 | −6.60 |
-| OOS 2026 | 40 | 35.0% | 1.06 | +0.034 | [−0.355, +0.428] | 0.43 | +34.66 | −1.14 |
+| ALL | 293 | 38.2% | 1.17 | +0.092 | [−0.040, +0.235] | 0.097 | +682.74 | −35.03 |
+| TRAIN 2023–2024 | 182 | 37.4% | 1.14 | +0.077 | [−0.104, +0.255] | 0.20 | +348.30 | −27.29 |
+| VALID 2025 | 71 | 42.3% | 1.36 | +0.162 | [−0.093, +0.416] | 0.11 | +299.78 | −6.60 |
+| OOS 2026 | 40 | 35.0% | 1.06 | +0.034 | [−0.342, +0.428] | 0.43 | +34.66 | −1.14 |
 | faqat long | 178 | 41.6% | 1.34 | +0.171 | [−0.005, +0.370] | 0.030 | +772.10 | |
 | faqat short | 115 | 33.0% | 0.95 | −0.031 | [−0.245, +0.168] | 0.61 | −89.36 | |
 
 Chiqishlar: TP 112, SL 180, boshqa 1. 5 ta signal "Market closed" (23:00 server) sabab bajarilmadi.
+
+*2026-12-28 tuzatish: bootstrap CI'lar RNG bug tuzatilgandan keyin qayta hisoblandi; long/short qatorlaridagi CI eski hisobdan, xulosa o'zgarmaydi.*
 
 ## Qabul mezonlari bo'yicha xulosa
 | Mezon | Natija |
@@ -43,7 +45,7 @@ Chiqishlar: TP 112, SL 180, boshqa 1. 5 ta signal "Market closed" (23:00 server)
 | 1. Real ticks | ❌ (M1 OHLC) |
 | 2. TRAIN ≥100, OOS ≥30 | ✅ 182 / 40 |
 | 3. Har bo'limda > +0.10R | ❌ TRAIN 0.077, OOS 0.034 |
-| 4. PF ≥ 1.3, p < 0.05, CI quyi > 0 | ❌ PF 1.17, p 0.097, CI quyi −0.022 |
+| 4. PF ≥ 1.3, p < 0.05, CI quyi > 0 | ❌ PF 1.17, p 0.097, CI quyi −0.040 |
 | 5. Max DD ≤ 10% | ✅ 3.04% |
 
 **XULOSA: S01 v0.1 qabul mezonlaridan O'TMADI.** "Faqat long" varianti yaxshiroq ko'rinadi (p 0.03),
