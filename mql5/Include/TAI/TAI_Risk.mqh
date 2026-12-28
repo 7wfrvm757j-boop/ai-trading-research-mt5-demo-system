@@ -53,6 +53,7 @@ public:
    void              Init(const string name) { m_file = MQLInfoInteger(MQL_TESTER) ? "TESTER_" + name : name; } // tester runs never mix with demo/live journal
    void              Write(const string event, const string symbol, const string details)
      {
+      if(MQLInfoInteger(MQL_OPTIMIZATION)) return;   // many agents in parallel: no shared journal
       int h = FileOpen(m_file, FILE_READ | FILE_WRITE | FILE_CSV | FILE_COMMON | FILE_SHARE_READ | FILE_ANSI, ';');
       if(h == INVALID_HANDLE)
         {

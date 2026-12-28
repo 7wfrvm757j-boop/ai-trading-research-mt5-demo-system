@@ -1,22 +1,27 @@
 // mt5_deals_stats.js — independent re-check of an MT5 tester deals CSV (from parse_mt5_report.js).
 // Pairs in/out deals per order sequence, computes net P/L (profit+commission+swap), R multiples
 // (R = net / (balance_before_entry * riskPct)), and statistics per pre-declared split.
-// Usage: node mt5_deals_stats.js deals.csv riskPct trainEnd validEnd
-//   e.g. node mt5_deals_stats.js x_deals.csv 0.25 2024.12.31 2025.12.31
+// Usage: node mt5_deals_stats.js deals.csv riskPct trainEnd validEnd [orders.csv contractSize]
+//   e.g. node mt5_deals_stats.js x_deals.csv 0.25 2024.12.31 2025.12.31 x_orders.csv 100
+// With orders.csv, R uses the ACTUAL initial stop of each trade: R = net / (volume * |entry - SL| * contract).
 const fs = require('fs');
-const [file, riskArg, trainEnd, validEnd] = process.argv.slice(2);
+const [file, riskArg, trainEnd, validEnd, ordersFile, contractArg] = process.argv.slice(2);
+const contract = parseFloat(contractArg || '100');
+const slByOrder = {};
+if (ordersFile) for (const l of fs.readFileSync(ordersFile, 'utf8').trim().split(/\r?\n/).slice(1)) { const c = l.split(';'); slByOrder[c[1]] = parseFloat(c[6]) || 0; }
 const riskPct = parseFloat(riskArg || '0.25') / 100;
 const lines = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';'));
 const num = s => parseFloat((s || '0').replace(/\s/g, '')) || 0;
 const trades = [];
 let open = null, bal = 0;
 for (const c of lines) {
-  const [time, , sym, type, dir, vol, price, , comm, swap, profit, balance, comment] = c;
+  const [time, , sym, type, dir, vol, price, order, comm, swap, profit, balance, comment] = c;
   if (type === 'balance') { bal = num(balance); continue; }
-  if (dir === 'in') { open = { time, side: type, vol: num(vol), entry: num(price), balBefore: bal, comm: num(comm) }; bal = num(balance); continue; }
+  if (dir === 'in') { open = { time, side: type, vol: num(vol), entry: num(price), balBefore: bal, comm: num(comm), sl: slByOrder[order] || 0 }; bal = num(balance); continue; }
   if ((dir === 'out' || dir === 'out by') && open) {
     const net = num(profit) + num(comm) + num(swap) + open.comm;
-    trades.push({ ...open, exitTime: time, exit: num(price), net, swap: num(swap), R: net / (open.balBefore * riskPct), reason: comment });
+    const riskUsd = (ordersFile && open.sl > 0) ? open.vol * Math.abs(open.entry - open.sl) * contract : open.balBefore * riskPct;
+    trades.push({ ...open, exitTime: time, exit: num(price), net, swap: num(swap), R: net / riskUsd, riskPctActual: 100 * riskUsd / open.balBefore, reason: comment });
     bal = num(balance); open = null;
   }
 }
@@ -36,7 +41,7 @@ function stats(t) {
   means.sort((a, b) => a - b);
   let eq = 0, peak = 0, mdd = 0, cl = 0, mcl = 0;
   for (const x of net) { eq += x; peak = Math.max(peak, eq); mdd = Math.max(mdd, peak - eq); if (x < 0) { cl++; mcl = Math.max(mcl, cl); } else cl = 0; }
-  return { n, win: (100 * net.filter(x => x > 0).length / n).toFixed(1) + '%', pf: (gw / gl).toFixed(2), expR: mean.toFixed(3), ci95: '[' + means[124].toFixed(3) + ', ' + means[4874].toFixed(3) + ']', p: p.toFixed(4), net: net.reduce((a, b) => a + b, 0).toFixed(2), swap: t.reduce((a, b) => a + b.swap, 0).toFixed(2), maxDD$: mdd.toFixed(2), maxConsecLoss: mcl };
+  return { n, win: (100 * net.filter(x => x > 0).length / n).toFixed(1) + '%', pf: (gw / gl).toFixed(2), expR: mean.toFixed(3), ci95: '[' + means[124].toFixed(3) + ', ' + means[4874].toFixed(3) + ']', p: p.toFixed(4), net: net.reduce((a, b) => a + b, 0).toFixed(2), swap: t.reduce((a, b) => a + b.swap, 0).toFixed(2), maxDD$: mdd.toFixed(2), maxConsecLoss: mcl, avgRiskPct: (t.reduce((a, b) => a + b.riskPctActual, 0) / n).toFixed(3), maxRiskPct: Math.max(...t.map(x => x.riskPctActual)).toFixed(3) };
 }
 const tr = trades.filter(x => x.time <= trainEnd + ' 23:59:59');
 const va = trades.filter(x => x.time > trainEnd + ' 23:59:59' && x.time <= validEnd + ' 23:59:59');
