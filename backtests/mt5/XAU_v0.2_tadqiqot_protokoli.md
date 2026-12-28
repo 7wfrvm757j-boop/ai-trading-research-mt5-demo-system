@@ -16,10 +16,12 @@ Maqsad: XAUUSD uchun 0.5% risk chegarasida, 3 000 USD demo hisobda **0.01 lot bi
 | VALID | 2025-01-01 – 2025-12-31 | MT5 forward (`ForwardMode=4`), faqat tanlash uchun |
 | OOS | 2026-01-01 – 2026-12-26 | **bir marta**, tanlangan bitta variant uchun |
 
-## Gipotezalar va to'r (jami 54 variant — boshqa variant sinalmaydi)
-- **S1 PULLBACK**: `InpRR` {1.5, 2, 3} × `InpSwingBars` {3, 5, 8} × `InpPbEma` {20, 50} = 18
-- **S2 LONDON_ORB**: `InpOrBars` {2, 4, 8} × `InpOrSlMode` {0, 1} × `InpRR` {1, 1.5, 2} × `InpTrendFilter` {false, true} = 36
-- Boshqa barcha parametrlar default.
+## Gipotezalar va to'r (jami 72 variant — boshqa variant sinalmaydi)
+*Tuzatish (hali hech bir natija ko'rilmasdan): MT5 optimizatori faqat start/step/stop to'rini qabul qiladi,
+shuning uchun dastlabki 54 variantli to'r quyidagi arifmetik to'rga almashtirildi.*
+- **S1 PULLBACK**: `InpRR` 1.5..3.0 qadam 0.5 {1.5, 2, 2.5, 3} × `InpSwingBars` {3, 5, 7} × `InpPbEma` {20, 50} = 24
+- **S2 LONDON_ORB**: `InpOrBars` {2, 4, 6, 8} × `InpOrSlMode` {0, 1} × `InpRR` {1, 1.5, 2} × `InpTrendFilter` {false, true} = 48
+- Boshqa barcha parametrlar default. Optimizatsiyada `ExecutionMode=0`; yakuniy testlarda tasodifiy kechikish (`-1`).
 
 ## Tanlash qoidasi
 1. TRAIN: savdolar ≥ 100 bo'lgan variantlar orasidan Custom (PF·√n/(1+DD%)) bo'yicha har strategiyadan eng yaxshi 3 tasi.
