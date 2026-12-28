@@ -11,7 +11,17 @@ Manba: https://www.metatrader5.com/en/terminal/help/mcp_and_ai/configuration (20
 
 Autentifikatsiya: `Authorization: Bearer <token>`.
 
-**Holat:** terminal server ishlayapti (`MCP started on 127.0.0.1:22346`). Token berilmagani uchun 401 qaytaryapti. metaeditor server ishlamayapti, chunki MetaEditor yopiq.
+**Holat (2026-12-28, tekshirildi):** terminal MCP server ishlayapti (`MCP started on 127.0.0.1:22346`, port tinglanmoqda), lekin
+**token yo'q** — `MT5_MCP_TOKEN` (User) o'rnatilmagan, `.mcp.json`da `terminal` bloki yo'q → har bir so'rov **HTTP 401**.
+API Key faqat MT5 oynasida (GUI) yaratiladi; foydalanuvchi kompyuter oldida emas, shuning uchun bu qadam kutilmoqda.
+metaeditor MCP (22345) ishlamayapti — MetaEditor oynasi yopiq.
+
+**Vaqtinchalik yechim (ishlayapti):** MCP o'rniga terminal/MetaEditor buyruq qatori va MQL5 kodi —
+`terminal64.exe /config:<ini>` (Strategy Tester va grafikka EA/script qo'yish), `MetaEditor64.exe /compile`,
+`TAI_Snapshot.mq5` (hisob, narx, tarix, kalendar — faqat o'qish). Batafsil: `security/MT5_CONTROL_STATUS.md`.
+
+Token paydo bo'lgandan keyin: `tools/import_mt5_token_from_clipboard.ps1` (MT5 → MCP → Copy bosilgandan keyin)
+→ `tools/mcp_call.ps1 -Info` → `-List`.
 
 ## Siz bajaradigan 2 ta qadam (token chatga yozilmaydi)
 1. MT5 → **Tools → Options → MCP**: "Enable internal server" yoqilgan bo'lsin. **API Key → Generate**, keyin **Copy**.

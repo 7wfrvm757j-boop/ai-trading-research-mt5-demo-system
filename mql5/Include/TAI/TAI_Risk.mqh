@@ -34,12 +34,23 @@ bool TaiIsDemoOrTester()
 //+------------------------------------------------------------------+
 //| Journal: CSV in Common\Files (shared by terminal and tester)      |
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| Key event names blocked even when the calendar marks them MED     |
+//+------------------------------------------------------------------+
+bool TaiIsKeyEvent(const string name)
+  {
+   string keys[] = {"FOMC", "Fed ", "Federal Funds", "Interest Rate", "Nonfarm", "Non-Farm", "CPI", "PCE", "GDP", "Powell", "ECB Press", "BoJ"};
+   for(int i = 0; i < ArraySize(keys); i++)
+      if(StringFind(name, keys[i]) >= 0) return(true);
+   return(false);
+  }
+
 class CTaiJournal
   {
 private:
    string            m_file;
 public:
-   void              Init(const string name) { m_file = name; }
+   void              Init(const string name) { m_file = MQLInfoInteger(MQL_TESTER) ? "TESTER_" + name : name; } // tester runs never mix with demo/live journal
    void              Write(const string event, const string symbol, const string details)
      {
       int h = FileOpen(m_file, FILE_READ | FILE_WRITE | FILE_CSV | FILE_COMMON | FILE_SHARE_READ | FILE_ANSI, ';');
@@ -282,7 +293,8 @@ public:
         {
          MqlCalendarEvent ev;
          if(!CalendarEventById(values[i].event_id, ev)) continue;
-         if(ev.importance != CALENDAR_IMPORTANCE_HIGH) continue;
+         // MT5 calendar rates some market-moving events (e.g. "FOMC Minutes") only MODERATE: block those by name too
+         if(ev.importance != CALENDAR_IMPORTANCE_HIGH && !(ev.importance == CALENDAR_IMPORTANCE_MODERATE && TaiIsKeyEvent(ev.name))) continue;
          MqlCalendarCountry ctry;
          if(!CalendarCountryById(ev.country_id, ctry)) continue;
          if(ctry.currency == c1 || ctry.currency == c2)
