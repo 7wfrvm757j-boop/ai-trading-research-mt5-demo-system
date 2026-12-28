@@ -16,9 +16,10 @@ export function baseRates(ctx, m1, map) {
     if (a) { add(cont, b, a > 0); add(cont, 'all', a > 0); if (ctx.m5.t[i] >= last) { add(contYear, b, a > 0); add(contYear, 'all', a > 0); } } add(pull, b, pb); add(pull, 'all', pb);
   }
   // breakout: M15 closes outside the last 2 hours; "fake" = an M15 close back inside within the next hour
-  const fake = {}, b = ctx.m15;
+  // only from 2025-12-01: before that the export has four ticks a minute, so tick volume means nothing
+  const fake = {}, b = ctx.m15, real = Date.UTC(2025, 11, 1) / 1000;
   for (let j = 30; j < b.n - 5; j++) {
-    let hi = -1e9, lo = 1e9, v = 0; for (let k = j - 8; k < j; k++) { hi = Math.max(hi, b.h[k]); lo = Math.min(lo, b.l[k]); } for (let k = j - 20; k < j; k++) v += b.v[k] / 20;
+    if (b.t[j - 20] < real) continue; let hi = -1e9, lo = 1e9, v = 0; for (let k = j - 8; k < j; k++) { hi = Math.max(hi, b.h[k]); lo = Math.min(lo, b.l[k]); } for (let k = j - 20; k < j; k++) v += b.v[k] / 20;
     const d = b.c[j] > hi ? 1 : b.c[j] < lo ? -1 : 0, s = b.t[j] % 86400; if (!d || s < 10800 || s > 75600) continue; let f = false; for (let k = j + 1; k <= j + 4; k++) if (d > 0 ? b.c[k] < hi : b.c[k] > lo) f = true;
     const r = b.v[j] / v, key = r < 1 ? 'volume below average' : r < 1.5 ? 'volume 1-1.5x' : 'volume over 1.5x'; add(fake, key, f); add(fake, 'all', f);
   }

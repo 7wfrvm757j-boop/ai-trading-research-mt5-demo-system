@@ -7,13 +7,15 @@
 //+------------------------------------------------------------------+
 #property strict
 #include <Trade\Trade.mqh>
-input string InpTag = "RETEST";
+input int    InpSet = 0;            // 0 RETEST, 1 VOLBRK, 2 SWEEP, 3 PULLBACK
+string TAGS[4] = {"RETEST", "VOLBRK", "SWEEP", "PULLBACK"}, InpTag;
 input double InpLot = 0.01;
 struct Sig { long t; int d, lim; double e, sl, tp; int ex; };
 Sig S[]; int nx = 0, sent = 0, bad = 0; CTrade T; datetime cancelAt = 0;
 int OnInit()
   {
-   if(!MQLInfoInteger(MQL_TESTER)) return(INIT_FAILED);
+   if(!MQLInfoInteger(MQL_TESTER) || InpSet < 0 || InpSet > 3) return(INIT_FAILED);
+   InpTag = TAGS[InpSet];
    int h = FileOpen("AURELIA\\signals_" + InpTag + ".csv", FILE_READ | FILE_TXT | FILE_ANSI | FILE_COMMON); if(h == INVALID_HANDLE) return(INIT_FAILED);
    while(!FileIsEnding(h))
      {
