@@ -14,7 +14,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.50"
+#property version "0.51"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..6 = run only this setup, 0 = use switches
@@ -90,7 +90,7 @@ int OnInit()
       g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
       g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
       Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
-      J("INIT", StringFormat("MULTI v0.50 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
+      J("INIT", StringFormat("MULTI v0.51 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
         InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpUseImpulse, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
       EventSetTimer(2);
       Panel();
@@ -426,6 +426,32 @@ void DrawAnalysis()
          VTxt("TAIV_zt" + id, now + 300, lv - d * 0.3 * atr, StringFormat("%s: narx %.2f ga %s (%s)", d > 0 ? "BUY" : "SELL", lv, lv > px ? "chiqsa" : "tushsa", wp[best].name), clrWhite, 9);
          VSeg("TAIV_za" + id, now + 300 * (d > 0 ? 10 : 4), lv, now + 300 * (d > 0 ? 12 : 6), lv + d * 1.1 * atr, c, STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
         }
+   // New York range not broken yet: mark both possible entries with their stop and rough target
+   double nh = 0, nl = 0; datetime no;
+   if(InpUseNY && !OwnPosition(tk) && OrbState(16, 30, nh, nl, no) == 2)
+     {
+      double mid = (nh + nl) / 2.0, rk = nh - mid;
+      double lot = MathMax(InpMinLot, MathMin(InpMaxLot, MathFloor(InpRiskUsd / (rk * 100.0) * 100.0) / 100.0));
+      double tg = MathMin(InpTakeUsd / (lot * 100.0), InpRR * rk);
+      for(int d = -1; d <= 1; d += 2)
+        {
+         string id = IntegerToString(d); double lv = d > 0 ? nh : nl; color c = d > 0 ? cUp : cDn;
+         VRect("TAIV_ny" + id, now + 300, lv, right, lv + d * tg, d > 0 ? C'20,80,60' : C'105,38,32');
+         VSeg("TAIV_nye" + id, now, lv, right, lv, c, STYLE_SOLID, 2);
+         VTxt("TAIV_nyt" + id, now + 600, lv + d * tg * 0.5, StringFormat("%s: %.2f dan %s yopilib, qaytib ushlasa  (%.2f lot)", d > 0 ? "BUY" : "SELL", lv, d > 0 ? "tepada" : "pastda", lot), clrWhite, 9);
+         VTxt("TAIV_nyg" + id, right, lv + d * tg, StringFormat("foyda ~%.2f", lv + d * tg), c, 8);
+        }
+      VSeg("TAIV_nysl", now, mid, right, mid, C'255,90,90', STYLE_DOT);
+      VTxt("TAIV_nyslt", right, mid, StringFormat("SL %.2f", mid), C'255,90,90', 8);
+     }
+   // pending orders waiting at the broker
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      ulong o = OrderGetTicket(i);
+      if(o == 0 || OrderGetString(ORDER_SYMBOL) != _Symbol) continue;
+      double op = OrderGetDouble(ORDER_PRICE_OPEN); bool sell = OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_LIMIT || OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_STOP;
+      VTxt("TAIV_ord" + IntegerToString(i), now + 600, op + 0.3 * atr, StringFormat("KUTUVCHI %s %.2f  SL %.2f  TP %.2f", sell ? "SELL" : "BUY", op, OrderGetDouble(ORDER_SL), OrderGetDouble(ORDER_TP)), C'255,200,90', 9);
+     }
    ObjectsDeleteAll(0, "TAIP_");                  // the panel is rebuilt on top of the drawings
   }
 
