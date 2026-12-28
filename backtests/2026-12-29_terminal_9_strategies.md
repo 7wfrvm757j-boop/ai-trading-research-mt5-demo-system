@@ -40,4 +40,4 @@ Breakeven, 1R trailing va uchga bo'lib yopish BOS retestda oddiy TP dan yomon ch
 - 2 soatlik diapazon buzilishi 1 soatda qaytib kiradi (soxta): 55% (n=3657); hajm 1.5x dan yuqori bo'lsa 49%, o'rtachadan past bo'lsa 60%.
 
 ## Hozirgi demo robot (NY + PDHL) uzoq tarixda
-2023-06…2025-11, MT5 tester (M1 OHLC): 1215 savdo, **−143.90 $**, PF 0.99, eng katta tushish 16.6%. Oldingi 2025-12…2026-12 natijalari (PF 1.05–1.20) shu bilan birga o'qilishi kerak: robotda isbotlangan ustunlik yo'q.
+2023-06…2025-11, MT5 tester (M1 OHLC): 1215 savdo, **−143.90 $**, PF 0.99, eng katta tushish 534 $ (mablag' bo'yicha 16.6%, balans bo'yicha 16.4%). Oldingi 2025-12…2026-12 natijalari (PF 1.05–1.20) shu bilan birga o'qilishi kerak: robotda isbotlangan ustunlik yo'q.

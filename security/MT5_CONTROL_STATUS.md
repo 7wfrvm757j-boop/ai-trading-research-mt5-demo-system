@@ -27,3 +27,17 @@ Har bir imkoniyat alohida, dalil bilan. Hech bir REAL order yuborilmagan. Hech b
    Eski aralash fayl `TAI_journal_2026001_tester_and_demo_mixed_upto_2026-12-28.csv` nomi bilan arxivlandi.
 2. Yangilik filtri faqat HIGH ni bloklardi, MT5 esa FOMC Minutes'ni MED deb belgilaydi → MED + kalit so'z
    (FOMC, Fed, Interest Rate, Nonfarm, CPI, PCE, GDP, Powell, ECB Press, BoJ) ham bloklanadi.
+
+## 2026-12-29: XAUUSD terminal
+
+| Yo'l | Holat | Dalil |
+|---|---|---|
+| O'qish: narx, hisob, pozitsiya, kalendar | Ishlayapti (`TAI_Bridge.mq5`, fayl orqali) | 12/12 agent ONLINE, jonli demo ma'lumot |
+| Orderni broker tekshiruvi (`OrderCheck`, yuborilmaydi) | Ishlayapti | `broker_check.mjs` 7/7 |
+| Terminaldan order yuborish | **Qulflangan** (`InpDemoExecution=false`) | "send" buyrug'i rad etildi |
+| Server o'chsa qayta tiklanish | Ishlayapti | `live_fault.mjs`: 1.4 s |
+| Kill switch, terminalda | Avtomatik testda sinalgan | `terminal.test.mjs` |
+| Kill switch, demo robotda (v0.55) | Kompilyatsiya qilingan, **jonli sinalmagan** | Sinov kutilayotgan orderni o'chirgan bo'lardi |
+| Rasmiy MT5 MCP | **Ulanmagan** (HTTP 401) | Token foydalanuvchi tomonidan yaratiladi |
+| Telegram ogohlantirish | Yoqilmagan, sinalmagan | Token qo'yilmagan |
+| Windows yoqilganda avtomatik ishga tushish | Sozlanmagan | Qo'lda: `tools\start_xau_terminal.ps1` |
