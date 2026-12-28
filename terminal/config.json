@@ -1,0 +1,14 @@
+{
+  "port": 8787,
+  "riskPct": 0.5,
+  "maxLot": 0.10,
+  "maxRiskUsd": 25,
+  "dailyLossPct": 3,
+  "maxSpread": 0.50,
+  "newsMinutes": 30,
+  "bridgeStaleSec": 6,
+  "tickStaleSec": 60,
+  "paperStart": 3000,
+  "maxPaperPositions": 2,
+  "observeMinGates": 5
+}
