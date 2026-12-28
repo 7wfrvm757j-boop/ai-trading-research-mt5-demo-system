@@ -13,11 +13,16 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.10"
+#property version "0.20"
 #include <Trade\Trade.mqh>
 
-input double InpLots        = 0.05;
-input double InpMaxRiskPct  = 1.0;    // skip a signal whose SL risk is larger
+input double InpLots        = 0.05;   // used only when InpRiskUsd <= 0
+input double InpRiskUsd     = 25.0;   // v0.2: size the lot to this SL risk
+input double InpMinLot      = 0.05;
+input double InpMaxLot      = 0.10;
+input double InpTakeUsd     = 15.0;   // v0.2: close when open profit reaches this (0 = off)
+input bool   InpBreakeven   = true;
+input double InpMaxRiskPct  = 1.2;    // skip a signal whose SL risk is larger
 input double InpDailyLossPct= 3.0;    // stop for the day after this loss
 input int    InpMaxTrades   = 10;     // per day
 input int    InpLookback    = 12;     // bars whose high/low is the liquidity
@@ -51,13 +56,13 @@ int OnInit()
    bool tester = (bool)MQLInfoInteger(MQL_TESTER);
    if(!tester && AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO) { Print("DEMO only"); return(INIT_FAILED); }
    if(_Symbol != "XAUUSD") { Print("XAUUSD only"); return(INIT_FAILED); }
-   if(InpLots > 0.10) { Print("lot cap 0.10"); return(INIT_FAILED); }
+   if(InpLots > 0.10 || InpMaxLot > 0.10 || InpMinLot > InpMaxLot) { Print("lot cap 0.10"); return(INIT_FAILED); }
    if(tester) g_log = "TESTER_" + g_log;
    g_tr.SetExpertMagicNumber(InpMagic); g_tr.SetDeviationInPoints(30);
    hAtr  = iATR(_Symbol, PERIOD_M5, 14);
    hE50  = iMA(_Symbol, PERIOD_M15, 50, 0, MODE_EMA, PRICE_CLOSE);
    hE200 = iMA(_Symbol, PERIOD_M15, 200, 0, MODE_EMA, PRICE_CLOSE);
-   if(!tester) J("INIT", StringFormat("lots=%.2f rr=%.1f lookback=%d maxRisk=%.1f%% dailyLoss=%.1f%%", InpLots, InpRR, InpLookback, InpMaxRiskPct, InpDailyLossPct));
+   if(!tester) J("INIT", StringFormat("v0.2 lot=%.2f-%.2f riskUsd=%.0f takeUsd=%.0f be=%d | lots=%.2f rr=%.1f lookback=%d maxRisk=%.1f%% dailyLoss=%.1f%%", InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, (int)InpBreakeven, InpLots, InpRR, InpLookback, InpMaxRiskPct, InpDailyLossPct));
    return(INIT_SUCCEEDED);
   }
 
@@ -95,9 +100,16 @@ void Manage(const ulong t)
    double open = PositionGetDouble(POSITION_PRICE_OPEN), sl = PositionGetDouble(POSITION_SL), tp = PositionGetDouble(POSITION_TP);
    double risk = MathAbs(open - sl);
    double px = (type == POSITION_TYPE_BUY) ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+   // v0.2: take the money at InpTakeUsd
+   double prof = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+   if(InpTakeUsd > 0 && prof >= InpTakeUsd)
+     {
+      if(g_tr.PositionClose(t)) J("TAKE_USD", StringFormat("ticket=%I64u profit=%.2f", t, prof));
+      return;
+     }
    // breakeven at +1R (only while SL is still on the losing side)
    bool lossSide = (type == POSITION_TYPE_BUY) ? (sl < open) : (sl > open);
-   if(lossSide && risk > 0 && ((type == POSITION_TYPE_BUY && px - open >= risk) || (type == POSITION_TYPE_SELL && open - px >= risk)))
+   if(InpBreakeven && lossSide && risk > 0 && ((type == POSITION_TYPE_BUY && px - open >= risk) || (type == POSITION_TYPE_SELL && open - px >= risk)))
      {
       double be = NormalizeDouble(type == POSITION_TYPE_BUY ? open + 0.10 : open - 0.10, _Digits);
       if(g_tr.PositionModify(t, be, tp)) J("BREAKEVEN", StringFormat("ticket=%I64u sl->%.2f", t, be));
@@ -154,13 +166,19 @@ void OnTick()
    double dist = MathAbs(entry - sl);
    if(dist < InpMinSL) { dist = InpMinSL; sl = dir > 0 ? entry - dist : entry + dist; }
    double contract = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_CONTRACT_SIZE);
-   double riskUsd = InpLots * contract * (dist + (ask - bid));
+   double lots = InpLots;
+   if(InpRiskUsd > 0)
+     {
+      lots = MathFloor(InpRiskUsd / (contract * (dist + (ask - bid))) * 100.0) / 100.0;
+      lots = MathMax(InpMinLot, MathMin(InpMaxLot, lots));
+     }
+   double riskUsd = lots * contract * (dist + (ask - bid));
    if(riskUsd > InpMaxRiskPct / 100.0 * bal) { J("SKIP_RISK", StringFormat("dir=%d dist=%.2f risk=%.2f", dir, dist, riskUsd)); return; }
    sl = NormalizeDouble(sl, _Digits);
    double tp = NormalizeDouble(dir > 0 ? entry + InpRR * dist : entry - InpRR * dist, _Digits);
-   bool ok = dir > 0 ? g_tr.Buy(InpLots, _Symbol, 0, sl, tp, "TAI M5 sweep") : g_tr.Sell(InpLots, _Symbol, 0, sl, tp, "TAI M5 sweep");
+   bool ok = dir > 0 ? g_tr.Buy(lots, _Symbol, 0, sl, tp, "TAI M5 sweep") : g_tr.Sell(lots, _Symbol, 0, sl, tp, "TAI M5 sweep");
    J(ok ? "ENTRY" : "ENTRY_FAILED", StringFormat("%s lots=%.2f entry=%.2f sl=%.2f tp=%.2f risk=%.2fUSD sweep=%.2f range=[%.2f,%.2f] atr=%.2f retcode=%u",
-     dir > 0 ? "BUY" : "SELL", InpLots, g_tr.ResultPrice(), sl, tp, riskUsd, ext, ll, hh, atr, g_tr.ResultRetcode()));
+     dir > 0 ? "BUY" : "SELL", lots, g_tr.ResultPrice(), sl, tp, riskUsd, ext, ll, hh, atr, g_tr.ResultRetcode()));
   }
 
 void OnTradeTransaction(const MqlTradeTransaction &tx, const MqlTradeRequest &rq, const MqlTradeResult &rs)
