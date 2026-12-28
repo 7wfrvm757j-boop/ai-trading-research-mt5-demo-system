@@ -31,6 +31,7 @@ $out.Add('# XAUUSD kunlik hisobot - server sanasi ' + $Day)
 $out.Add('')
 $out.Add('*Avtomatik: tools/daily_xau_report.ps1. Manba: TAI EA jurnali (magic ' + $Magic + ') va MT5 loglari. Faqat DEMO.*')
 $out.Add('')
+$out.Add('- MT5 terminal hozir ishlayaptimi: ' + [bool](Get-Process terminal64 -ErrorAction SilentlyContinue) + ' (hisobot vaqti ' + [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC)')
 $init = $rows | Where-Object { $_.ev -eq 'INIT' } | Select-Object -Last 1
 if ($init) { $out.Add('- Oxirgi ishga tushish: ' + $init.time + ' - ' + $init.d) }
 $hb = $dayRows | Where-Object { $_.ev -eq 'HEARTBEAT' }
