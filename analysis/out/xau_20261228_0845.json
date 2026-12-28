@@ -1,0 +1,237 @@
+{
+ "generated_utc": "2026-12-28T09:08:49+00:00",
+ "data_last_bar_utc": "2026-12-28 08:45",
+ "stale_min": 23.8,
+ "source": "Manba: COMEX oltin fyuchers GC=F (Yahoo), XAUUSD ga o'girilgan: GC − 11.5 (MT5 bilan bugungi taqqoslashdan). MT5 narxi bilan solishtirib kiring.",
+ "price": 3600.8,
+ "atr_m15": 7.52,
+ "atr_h1": 15.12,
+ "atr_h4": 26.48,
+ "h4": {
+  "trend": "BEARISH",
+  "struct": [
+   "HL",
+   "LH",
+   "LL",
+   "LH"
+  ],
+  "ema50": 3645.31,
+  "ema200": 3749.03
+ },
+ "h1": {
+  "trend": "BEARISH",
+  "struct": [
+   "LH",
+   "LL",
+   "HH",
+   "HL"
+  ],
+  "ema50": 3615.4,
+  "ema200": 3650.43
+ },
+ "m15_last_events": [
+  {
+   "t": "2026-12-23 17:00:00+00:00",
+   "type": "CHoCH",
+   "dir": "up",
+   "level": 3594.9
+  },
+  {
+   "t": "2026-12-24 02:45:00+00:00",
+   "type": "BOS",
+   "dir": "up",
+   "level": 3632.8
+  },
+  {
+   "t": "2026-12-27 23:45:00+00:00",
+   "type": "CHoCH",
+   "dir": "down",
+   "level": 3628.7
+  },
+  {
+   "t": "2026-12-28 02:00:00+00:00",
+   "type": "BOS",
+   "dir": "down",
+   "level": 3618.0
+  }
+ ],
+ "sr": [
+  {
+   "price": 3570.87,
+   "touches": 3
+  },
+  {
+   "price": 3585.7,
+   "touches": 2
+  },
+  {
+   "price": 3625.57,
+   "touches": 8
+  },
+  {
+   "price": 3651.35,
+   "touches": 4
+  },
+  {
+   "price": 3663.87,
+   "touches": 3
+  },
+  {
+   "price": 3681.47,
+   "touches": 3
+  },
+  {
+   "price": 3695.17,
+   "touches": 4
+  }
+ ],
+ "fvg": [
+  {
+   "dir": "bull",
+   "top": 3588.2,
+   "bot": 3583.0,
+   "filled": 0.42
+  },
+  {
+   "dir": "bear",
+   "top": 3631.7,
+   "bot": 3630.0,
+   "filled": 0.0
+  },
+  {
+   "dir": "bear",
+   "top": 3626.6,
+   "bot": 3620.7,
+   "filled": 0.22
+  },
+  {
+   "dir": "bear",
+   "top": 3612.0,
+   "bot": 3609.5,
+   "filled": 0.88
+  }
+ ],
+ "ob": [
+  {
+   "dir": "bull",
+   "top": 3580.8,
+   "bot": 3578.3,
+   "src": "CHoCH"
+  },
+  {
+   "dir": "bear",
+   "top": 3620.7,
+   "bot": 3618.8,
+   "src": "BOS"
+  }
+ ],
+ "liquidity": {
+  "PDH": 3632.8,
+  "PDL": 3570.1,
+  "Asia H": 3645.7,
+  "Asia L": 3586.0,
+  "eq": [
+   {
+    "kind": "H",
+    "price": 3617.1
+   },
+   {
+    "kind": "L",
+    "price": 3596.4
+   },
+   {
+    "kind": "L",
+    "price": 3585.4
+   }
+  ]
+ },
+ "bias": "SELL",
+ "verdict": "SELL LIMIT — zona 3618.80–3626.60  (narx zonaga kelmaguncha kirmang)",
+ "pick": "SELL",
+ "plans": {
+  "BUY": {
+   "zone_top": 3588.2,
+   "zone_bot": 3578.3,
+   "kinds": [
+    "FVG",
+    "OB"
+   ],
+   "sr_confluence": true,
+   "liquidity_before_zone": true,
+   "entry": 3584.24,
+   "sl": 3576.22,
+   "tp": [
+    3596.27,
+    3604.29,
+    3617.1
+   ],
+   "rr": [
+    1.5,
+    2.5,
+    4.1
+   ],
+   "risk_usd_001": 8.02,
+   "dist_atr1": 1.1,
+   "invalid": 3576.22
+  },
+  "SELL": {
+   "zone_top": 3626.6,
+   "zone_bot": 3618.8,
+   "kinds": [
+    "FVG",
+    "OB"
+   ],
+   "sr_confluence": true,
+   "liquidity_before_zone": true,
+   "entry": 3621.92,
+   "sl": 3629.44,
+   "tp": [
+    3610.64,
+    3596.4,
+    3586.0
+   ],
+   "rr": [
+    1.5,
+    3.39,
+    4.78
+   ],
+   "risk_usd_001": 7.52,
+   "dist_atr1": 1.4,
+   "invalid": 3629.44
+  }
+ },
+ "scores": {
+  "BUY": {
+   "score": 2,
+   "why": [
+    "H4 trendga QARSHI (BEARISH)",
+    "H1 trendga qarshi (BEARISH)",
+    "M15 oxirgi BOS teskari tomonga",
+    "zona: OB + FVG konfluensiya",
+    "zona H1/H4 S/R bilan mos",
+    "zona oldida likvidlik (EQ/sessiya H-L) — sweep ehtimoli",
+    "TP1 RR 1:1.5",
+    "bayram haftasi — likvidlik past"
+   ]
+  },
+  "SELL": {
+   "score": 77,
+   "why": [
+    "H4 trend BEARISH",
+    "H1 trend BEARISH",
+    "M15 oxirgi BOS pastga",
+    "zona: OB + FVG konfluensiya",
+    "zona H1/H4 S/R bilan mos",
+    "zona oldida likvidlik (EQ/sessiya H-L) — sweep ehtimoli",
+    "TP1 RR 1:1.5",
+    "bayram haftasi — likvidlik past"
+   ]
+  }
+ },
+ "no_trade_reason": "",
+ "invalid": "M15 sham 3629.44 dan yuqorida yopilsa (struktura buziladi); H1 trend o'zgarsa; 8 soat ichida narx zonaga kelmasa — signal eskiradi",
+ "avoid": "zonada M15 tasdiq shami (rejection/engulfing yoki M5 CHoCH) bo'lmasa; spread > 0.40 bo'lsa; yangilikdan ±30 daqiqa: Wed 30 19:00 UTC FOMC Meeting Minutes; bayram haftasi: past likvidlik, keskin sakrashlar",
+ "news": [
+  "Wed 30 19:00 UTC FOMC Meeting Minutes"
+ ]
+}
