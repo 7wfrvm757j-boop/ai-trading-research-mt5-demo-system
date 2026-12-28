@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XAUUSD terminal</title><link rel="stylesheet" href="/style.css"></head>
+<body><div id="lost" hidden>Terminal serveri javob bermayapti. Pastdagi raqamlar eskirgan.</div>
+<header><div class="id"><b>XAUUSD</b><span id="kind" class="tag"></span></div><div class="px"><span id="price">–</span><small id="pxnote"></small></div>
+<dl id="head"></dl><button id="kill" type="button">Hammasini to'xtatish</button></header>
+<section id="agents" aria-label="Agentlar holati"></section>
+<main>
+ <section class="card" id="chartcard"><div class="bar"><h2>Grafik</h2><div id="tfs" role="group" aria-label="Davr"></div><span class="sp"></span><div id="legend"></div></div><div class="plot"><canvas id="chart"></canvas><div id="tip" hidden></div></div><dl id="market" class="stats"></dl></section>
+ <aside class="card" id="signal" aria-live="polite"></aside>
+ <section class="card" id="risk"></section>
+ <section class="card" id="impulses"></section>
+ <section class="card" id="demo"></section>
+ <section class="card" id="paper"></section>
+ <section class="card" id="decisions"></section>
+ <section class="card" id="log"></section>
+ <section class="card wide" id="strategies"></section>
+</main><footer id="foot"></footer><script src="/app.js" type="module"></script></body></html>

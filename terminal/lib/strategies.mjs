@@ -64,13 +64,13 @@ export const STRATEGIES = [
     evaluate(c, i, p) {
       const { s, d, j, new15, e } = base(c, i); if (!new15 || s <= 9 * H || s > 16 * H || !e?.asia || e.asia.n < 60) return null;
       const q = sweepBar(c, j, e.asia.hi, e.asia.lo, c.a15[j]); if (!q || (p.tr && h1Trend(c, i, 'st') !== q.dir)) return null;
-      return { dir: q.dir, type: 'market', sl: q.sl, key: d + 'A' + q.dir, level: q.level, why: why(`Asian range ${q.dir < 0 ? 'high' : 'low'} ${q.level.toFixed(2)} swept`, 'M15 closed back inside') };
+      return { dir: q.dir, type: 'market', sl: q.sl, key: d + 'A' + q.dir, level: q.level, why: why(`Osiyo diapazonining ${q.dir < 0 ? 'tepasi' : 'pasti'} ${q.level.toFixed(2)} teshildi`, 'M15 shami qaytib ichkarida yopildi') };
     } },
   { id: 'LONDON', name: 'London breakout', grid: cart({ rr: [1, 1.5, 2, 3], tr: [0, 1], sl: [0, 1] }),
     evaluate(c, i, p) {
       const { s, d, j, new15, e } = base(c, i); if (!new15 || s <= 10 * H || s > 13 * H || !e?.pre || e.pre.n < 60) return null;
       const x = c.m15.c[j], dir = x > e.pre.hi ? 1 : x < e.pre.lo ? -1 : 0; if (!dir || (p.tr && h1Trend(c, i, 'st') !== dir)) return null;
-      return { dir, type: 'market', sl: p.sl ? x - dir * 1.5 * c.a15[j] : (e.pre.hi + e.pre.lo) / 2, key: d + 'L', level: dir > 0 ? e.pre.hi : e.pre.lo, why: why('M15 close outside the 03-10 range', `range ${(e.pre.hi - e.pre.lo).toFixed(1)}$`) };
+      return { dir, type: 'market', sl: p.sl ? x - dir * 1.5 * c.a15[j] : (e.pre.hi + e.pre.lo) / 2, key: d + 'L', level: dir > 0 ? e.pre.hi : e.pre.lo, why: why(`03:00–10:00 diapazoni (${(e.pre.hi - e.pre.lo).toFixed(1)}$) buzildi`, 'M15 shami tashqarida yopildi') };
     } },
   { id: 'PULLBACK', name: 'Pullback continuation', grid: cart({ f: [0.382, 0.5, 0.618], rr: [1, 1.5, 2], tm: ['ema', 'st'] }),
     evaluate(c, i, p) {
@@ -78,7 +78,7 @@ export const STRATEGIES = [
       const q = c.s15, up = dir > 0; if (!(up ? q.newH[j] : q.newL[j])) return null;
       const top = q.sh[j], bot = q.sl[j], leg = top - bot; if (!(leg >= 2 * c.a15[j]) || (up ? !(top > q.psh[j] && q.slI[j] < q.shI[j]) : !(bot < q.psl[j] && q.shI[j] < q.slI[j]))) return null;
       const entry = up ? top - p.f * leg : bot + p.f * leg; if (up ? c.m15.c[j] <= entry : c.m15.c[j] >= entry) return null;
-      return { dir, type: 'limit', entry, sl: up ? bot - 0.1 * c.a15[j] : top + 0.1 * c.a15[j], expiry: 240, key: 'P' + dir + c.m15.t[up ? q.shI[j] : q.slI[j]], level: up ? top : bot, why: why(`H1 trend ${up ? 'up' : 'down'} (${p.tm})`, `${up ? 'HH' : 'LL'} on M15, limit at ${(p.f * 100).toFixed(1)}% of the ${leg.toFixed(1)}$ leg`) };
+      return { dir, type: 'limit', entry, sl: up ? bot - 0.1 * c.a15[j] : top + 0.1 * c.a15[j], expiry: 240, key: 'P' + dir + c.m15.t[up ? q.shI[j] : q.slI[j]], level: up ? top : bot, why: why(`H1 trend ${up ? 'yuqoriga' : 'pastga'}, M15 da yangi ${up ? 'HH' : 'LL'}`, `${leg.toFixed(1)}$ harakatning ${(p.f * 100).toFixed(1)}% qaytishida limit order`) };
     } },
   { id: 'SWEEP', name: 'Liquidity sweep reversal', grid: cart({ rr: [1.5, 2, 3], tr: [0, 1], ent: [0, 1] }),
     evaluate(c, i, p) {
@@ -88,29 +88,29 @@ export const STRATEGIES = [
       for (let k = i - 11; k <= i; k++) { if (k < 0) return null; ext = dir < 0 ? Math.max(ext, b.h[k]) : Math.min(ext, b.l[k]); }
       for (const v of L) if (v && (dir < 0 ? ext > v && b.c[i] < v : ext < v && b.c[i] > v)) lvl = v; if (lvl === null) return null;
       const sl = ext - dir * 0.15 * c.a5[i], lim = p.ent === 1;
-      return { dir, type: lim ? 'limit' : 'market', entry: lim ? (b.c[i] + ext) / 2 : undefined, sl, expiry: 60, key: 'S' + d + dir + lvl.toFixed(1), level: lvl, why: why(`${dir < 0 ? 'Buy' : 'Sell'}-side liquidity ${lvl.toFixed(2)} swept`, 'M5 CHOCH confirms') };
+      return { dir, type: lim ? 'limit' : 'market', entry: lim ? (b.c[i] + ext) / 2 : undefined, sl, expiry: 60, key: 'S' + d + dir + lvl.toFixed(1), level: lvl, why: why(`${dir < 0 ? 'Tepadagi' : 'Pastdagi'} likvidlik ${lvl.toFixed(2)} olindi`, 'M5 CHOCH tasdiqladi') };
     } },
   { id: 'RETEST', name: 'Trend continuation: BOS retest', grid: cart({ rr: [1, 1.5, 2, 3], k: [1, 1.5], tm: ['ema', 'st'] }),
     evaluate(c, i, p) {
       const { new15, j } = base(c, i); if (!new15 || j < 30) return null; const ev = c.s15.ev[j]; if (!ev) return null; const dir = Math.sign(ev); if (h1Trend(c, i, p.tm) !== dir) return null;
       const lvl = c.s15.lvl[j]; if (Math.abs(c.m15.c[j] - lvl) < 0.2 * c.a15[j]) return null;
-      return { dir, type: 'limit', entry: lvl, sl: lvl - dir * p.k * c.a15[j], expiry: 180, key: 'R' + c.m15.t[j], level: lvl, why: why(`M15 ${Math.abs(ev) === 1 ? 'BOS' : 'CHOCH'} with the H1 trend (${p.tm})`, `wait for the retest of ${lvl.toFixed(2)}`) };
+      return { dir, type: 'limit', entry: lvl, sl: lvl - dir * p.k * c.a15[j], expiry: 180, key: 'R' + c.m15.t[j], level: lvl, why: why(`M15 ${Math.abs(ev) === 1 ? 'BOS' : 'CHOCH'} H1 trendi tomonga`, `buzilgan ${lvl.toFixed(2)} darajaga qaytish (retest) kutiladi`) };
     } },
   { id: 'VOLBRK', name: 'Volatility breakout', grid: cart({ rr: [1, 1.5, 2, 3], q: [2, 2.75], tr: [0, 1] }),
     evaluate(c, i, p) {
       const { new15, j } = base(c, i); if (!new15 || j < 30) return null; const b = c.m15; let hi = -1e9, lo = 1e9;
       for (let k = j - 8; k < j; k++) { hi = Math.max(hi, b.h[k]); lo = Math.min(lo, b.l[k]); }
       const a = c.a15[j - 1]; if (hi - lo > p.q * a || b.h[j] - b.l[j] < a) return null; const dir = b.c[j] > hi ? 1 : b.c[j] < lo ? -1 : 0; if (!dir || (p.tr && h1Trend(c, i, 'st') !== dir)) return null;
-      return { dir, type: 'market', sl: dir > 0 ? lo : hi, key: 'V' + b.t[j], level: dir > 0 ? hi : lo, why: why(`2h squeeze of ${(hi - lo).toFixed(1)}$ broken`, 'M15 close outside with range above ATR') };
+      return { dir, type: 'market', sl: dir > 0 ? lo : hi, key: 'V' + b.t[j], level: dir > 0 ? hi : lo, why: why(`2 soatlik siqilish (${(hi - lo).toFixed(1)}$) buzildi`, 'M15 shami tashqarida, kuchi ATR dan katta') };
     } },
   { id: 'IMPULSE', name: 'Impulse, then pullback', grid: cart({ K: [2.5, 3.5], f: [0.382, 0.5], conf: [0, 1], rr: [1, 1.5, 2] }),
     evaluate(c, i, p) {
       const m = impulses(c, p.K), dir = m.dir[i]; if (!dir) return null; const from = m.from[i], to = m.to[i], len = Math.abs(to - from), b = c.m5, sl = from + dir * 0.05 * len;
-      if (!p.conf) { if (!m.fresh[i]) return null; const entry = to - dir * p.f * len; if ((b.c[i] - entry) * dir <= 0) return null; return { dir, type: 'limit', entry, sl, expiry: 120, key: 'I' + m.t0[i], level: to, why: why(`impulse of ${len.toFixed(1)}$ (${Math.round(len * 100)} points)`, `limit at ${(p.f * 100).toFixed(1)}% pullback, no chasing`) }; }
+      if (!p.conf) { if (!m.fresh[i]) return null; const entry = to - dir * p.f * len; if ((b.c[i] - entry) * dir <= 0) return null; return { dir, type: 'limit', entry, sl, expiry: 120, key: 'I' + m.t0[i], level: to, why: why(`impuls ${Math.round(len * 100)} punkt`, `quvmaymiz: ${(p.f * 100).toFixed(1)}% qaytishda limit order`) }; }
       let deep = b.c[i]; for (let k = m.at[i] + 1; k <= i; k++) deep = dir > 0 ? Math.min(deep, b.l[k]) : Math.max(deep, b.h[k]);
       const ret = (to - deep) * dir / len; if (i - m.at[i] < 2 || ret < p.f || ret > p.f + 0.3) return null;
       const ok = dir > 0 ? b.c[i] > b.h[i - 1] && b.c[i] > b.o[i] : b.c[i] < b.l[i - 1] && b.c[i] < b.o[i]; if (!ok) return null;
-      return { dir, type: 'market', sl, key: 'I' + m.t0[i], level: to, why: why(`impulse of ${len.toFixed(1)}$ (${Math.round(len * 100)} points)`, `pulled back ${(ret * 100).toFixed(0)}% and turned again on M5`) };
+      return { dir, type: 'market', sl, key: 'I' + m.t0[i], level: to, why: why(`impuls ${Math.round(len * 100)} punkt`, `narx ${(ret * 100).toFixed(0)}% qaytdi va M5 da yana burildi`) };
     } },
   { id: 'NYORB', name: 'New York open: break and retest', grid: cart({ rr: [1.5, 2, 3], tr: [0, 1] }),
     evaluate(c, i, p) {
@@ -119,7 +119,7 @@ export const STRATEGIES = [
       for (let k = e.first; k <= i; k++) {
         if (b.t[k] - d < 16.75 * H) continue; const a = 0.1 * c.a5[i];
         const g = brk > 0 && b.l[k] <= hi + a && b.c[k] > hi ? 1 : brk < 0 && b.h[k] >= lo - a && b.c[k] < lo ? -1 : 0;
-        if (g) { if (k !== i || (p.tr && h1Trend(c, i, 'st') !== g)) return null; return { dir: g, type: 'market', sl: (hi + lo) / 2, key: d + 'N', level: g > 0 ? hi : lo, why: why(`16:30-16:45 range ${lo.toFixed(2)}-${hi.toFixed(2)} broken`, 'the line held on the retest') }; }
+        if (g) { if (k !== i || (p.tr && h1Trend(c, i, 'st') !== g)) return null; return { dir: g, type: 'market', sl: (hi + lo) / 2, key: d + 'N', level: g > 0 ? hi : lo, why: why(`16:30–16:45 diapazoni ${lo.toFixed(2)}–${hi.toFixed(2)} buzildi`, 'chiziq retestda ushlab turdi') }; }
         brk = b.c[k] > hi ? 1 : b.c[k] < lo ? -1 : 0;
       }
       return null;
@@ -127,7 +127,7 @@ export const STRATEGIES = [
   { id: 'PDHL', name: 'Previous day high/low sweep', grid: cart({ rr: [1.5, 2, 3], tr: [0, 1] }),
     evaluate(c, i, p) {
       const { d, j, new15, e } = base(c, i); if (!new15 || !e?.ph) return null; const q = sweepBar(c, j, e.ph, e.pl, c.a15[j]); if (!q || (p.tr && h1Trend(c, i, 'st') !== q.dir)) return null;
-      return { dir: q.dir, type: 'market', sl: q.sl, key: d + 'D' + c.m15.t[j], level: q.level, why: why(`previous day ${q.dir < 0 ? 'high' : 'low'} ${q.level.toFixed(2)} swept`, 'M15 closed back inside') };
+      return { dir: q.dir, type: 'market', sl: q.sl, key: d + 'D' + c.m15.t[j], level: q.level, why: why(`kechagi kunning ${q.dir < 0 ? 'tepasi' : 'pasti'} ${q.level.toFixed(2)} teshildi`, 'M15 shami qaytib ichkarida yopildi') };
     } },
 ];
 export const byId = Object.fromEntries(STRATEGIES.map(s => [s.id, s]));

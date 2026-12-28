@@ -89,7 +89,7 @@ function risk(s) {
   s.gates = g; s.market = L.symbol.in_session && tickAge <= C.tickStaleSec;
   for (const c of s.cands) {
     const q = [], ad = (id, name, ok, value, limit) => q.push({ id, name, ok: !!ok, value: String(value), limit: String(limit) }), px = c.dir > 0 ? k.ask : k.bid, run = (px - c.entry) * c.dir;
-    ad('approved', 'Strategiya sinovdan o\'tgan', s.approved?.[c.strategy], s.approved?.[c.strategy] ? 'ha' : "yo'q", 'ha'); ad('sl', "Stop Loss to'g'ri", c.sl > 0 && (c.entry - c.sl) * c.dir > 0, c.sl.toFixed(2), 'majburiy'); ad('rr', 'Foyda/zarar', c.rrNet >= 1, `1:${c.rrNet}`, '≥ 1:1');
+    ad('approved', 'Strategiya sinovdan o\'tgan', s.approved?.[c.strategy], s.approved?.[c.strategy] ? 'ha' : "yo'q", 'ha'); ad('sl', "Stop Loss to'g'ri", c.sl > 0 && (c.entry - c.sl) * c.dir > 0, c.sl.toFixed(2), 'majburiy'); ad('rr', 'Foyda/zarar', c.rr >= 1 && c.rrNet >= 0.8, `1:${c.rrNet}`, '≥ 1:1, xarajat bilan ≥ 0.8');
     ad('lot', 'Lot va risk', c.lots >= L.symbol.vol_min && c.lots <= C.maxLot && c.riskPct <= C.riskPct + 1e-9, c.lots > 0 ? `${c.lots.toFixed(2)} lot, ${c.riskUsd.toFixed(2)} $` : `0.01 lot ham ${c.minRisk.toFixed(2)} $`, `≤ ${C.riskPct}%`); ad('late', "Narx qochib ketmagan", c.type === 'limit' ? (px - c.sl) * c.dir > 0 : run < 0.25 * c.dist && run > -0.5 * c.dist, `${run.toFixed(2)} $`, c.type === 'limit' ? 'SL dan narida' : `< ${(0.25 * c.dist).toFixed(2)} $`);
     c.gates = q; c.blocks = [...g, ...q].filter(x => !x.ok).map(x => x.name + ': ' + x.value); c.riskOk = c.blocks.length === 0; c.testOk = [...g, ...q].every(x => x.ok || x.id === 'approved');
   }

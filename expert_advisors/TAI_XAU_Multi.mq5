@@ -14,7 +14,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.54"
+#property version "0.55"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..6 = run only this setup, 0 = use switches
@@ -93,7 +93,7 @@ int OnInit()
       g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
       g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
       Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
-      J("INIT", StringFormat("MULTI v0.54 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%% goal=%.0f until=%s",
+      J("INIT", StringFormat("MULTI v0.55 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%% goal=%.0f until=%s",
         InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpUseImpulse, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct, InpGoalUsd, InpGoalEnd));
       EventSetTimer(2);
       Panel();
@@ -583,6 +583,7 @@ void Panel()
    string st = "bozorni kuzatyapti"; color sc = gr;
    if(!TerminalInfoInteger(TERMINAL_CONNECTED)) { st = "INTERNET / BROKER ALOQASI YO'Q"; sc = rd; }
    else if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) || !MQLInfoInteger(MQL_TRADE_ALLOWED)) { st = "ALGOTREYDING O'CHIQ, savdo ocha olmaydi"; sc = rd; }
+   else if(Killed()) { st = "FAVQULODDA TO'XTATISH YOQILGAN, yangi savdo ochmaydi"; sc = rd; }
    else if(OwnPosition(t) && PositionSelectByTicket(t)) { st = StringFormat("SAVDO OCHIQ, hozir %+.2f $", PositionGetDouble(POSITION_PROFIT)); sc = gold; }
    else if(dt.hour < InpStartHour || dt.hour >= InpEndHour) { st = "ish vaqti tugagan, yangi savdo ochmaydi"; sc = g; }
    else if(n >= InpMaxTrades || pnl <= -InpDailyLossPct / 100.0 * AccountInfoDouble(ACCOUNT_BALANCE)) { st = "kunlik chegara, bugun yangi savdo yo'q"; sc = rd; }
@@ -762,11 +763,20 @@ int SigImpulse(double &sl)
    return(d);
   }
 
+// Kill switch shared with the terminal: while Common\Files\AURELIA\KILL exists no new trade opens and this project's pending orders are removed.
+bool Killed() { return(!g_tester && FileIsExist("AURELIA\\KILL", FILE_COMMON)); }
+void KillPending()
+  {
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     { ulong k = OrderGetTicket(i); long m = OrderGetInteger(ORDER_MAGIC); if(k > 0 && OrderGetString(ORDER_SYMBOL) == _Symbol && m >= 2026100 && m < 2026400) { CTrade x; if(x.OrderDelete(k)) J("KILL", "pending order removed"); } }
+  }
+
 void OnTick()
   {
    ulong t = 0;
    bool has = OwnPosition(t);
    if(has) Manage(t);
+   if(Killed()) { KillPending(); g_last5 = iTime(_Symbol, PERIOD_M5, 0); return; }
    datetime b5 = iTime(_Symbol, PERIOD_M5, 0);
    if(b5 == g_last5) return;
    bool first = (g_last5 == 0);
