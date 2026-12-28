@@ -13,7 +13,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.40"
+#property version "0.41"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..5 = run only this setup, 0 = use switches
@@ -85,7 +85,7 @@ int OnInit()
       g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
       g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
       Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
-      J("INIT", StringFormat("MULTI v0.40 sweep=%d london=%d ny=%d crt=%d pdhl=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
+      J("INIT", StringFormat("MULTI v0.41 sweep=%d london=%d ny=%d crt=%d pdhl=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
         InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
       EventSetTimer(2);
       Panel();
@@ -100,6 +100,8 @@ void OnTimer()
    datetime b = iTime(_Symbol, PERIOD_M5, 0);
    if(b != drawn || tries < 5) { DrawAnalysis(); if(b != drawn) tries = 0; else tries++; drawn = b; }   // a few redraws while history loads
    Panel();
+   static datetime shot = 0;
+   if(b != shot && tries >= 3) { shot = b; ChartScreenShot(0, "TAI_analyst\\live.png", 1840, 900, ALIGN_RIGHT); }   // latest view, overwritten every bar
   }
 
 bool On(const int s)
@@ -109,6 +111,18 @@ bool On(const int s)
   }
 
 bool Small(const int s) { return(InpSmallRisk > 0 && (s == 1 || s == 2 || s == 4)); }
+
+// high/low of the last real trading day: holiday stubs (range under 30% of the 10-day average) are skipped
+bool PrevDay(double &ph, double &pl)
+  {
+   MqlRates d[]; ArraySetAsSeries(d, true);
+   int n = CopyRates(_Symbol, PERIOD_D1, 1, 10, d);
+   if(n < 3) return(false);
+   double avg = 0; for(int i = 0; i < n; i++) avg += (d[i].high - d[i].low) / n;
+   for(int i = 0; i < n; i++)
+      if(d[i].high - d[i].low >= 0.3 * avg) { ph = d[i].high; pl = d[i].low; return(true); }
+   return(false);
+  }
 
 double Buf(const int h, const int shift) { double b[]; return(CopyBuffer(h, 0, shift, 1, b) == 1 ? b[0] : 0); }
 
@@ -251,7 +265,12 @@ void Plans(Plan &p[])
      }
    if(InpUseCRT && CopyRates(_Symbol, PERIOD_M15, 1, 1, r) == 1 && r[0].high - r[0].low >= Buf(hA15, 1))
      { AddPlan(p, "CRT", -1, r[0].high, "M15"); AddPlan(p, "CRT", 1, r[0].low, "M15"); }
-   if(InpUsePDHL) { AddPlan(p, "KECHAGI CHO'QQI", -1, iHigh(_Symbol, PERIOD_D1, 1), "M15"); AddPlan(p, "KECHAGI TUB", 1, iLow(_Symbol, PERIOD_D1, 1), "M15"); }
+   double ph = 0, pl = 0, o15 = iOpen(_Symbol, PERIOD_M15, 0);
+   if(InpUsePDHL && PrevDay(ph, pl))
+     {
+      if(o15 < ph) AddPlan(p, "KECHAGI CHO'QQI", -1, ph, "M15");   // the rule needs the bar to open on the inner side
+      if(o15 > pl) AddPlan(p, "KECHAGI TUB", 1, pl, "M15");
+     }
    for(int k = 0; k < 2; k++)
      {
       if(k == 0 ? !InpUseLondon : !InpUseNY) continue;
@@ -366,6 +385,13 @@ void DrawAnalysis()
         }
      }
 
+   double ph = 0, pl = 0;
+   if(PrevDay(ph, pl))
+     {
+      VSeg("TAIV_pdh", r[0].time, ph, right, ph, C'255,150,60', STYLE_DASH); VTxt("TAIV_pdht", right, ph, "Kechagi cho'qqi", C'255,150,60', 8);
+      VSeg("TAIV_pdl", r[0].time, pl, right, pl, C'90,170,240', STYLE_DASH); VTxt("TAIV_pdlt", right, pl, "Kechagi tub", C'90,170,240', 8);
+     }
+
    // session range boxes
    for(int k = 0; k < 2; k++)
      {
@@ -387,8 +413,9 @@ void DrawAnalysis()
          string id = IntegerToString(d); double lv = pl[best].level; color c = d > 0 ? cUp : cDn;
          VRect("TAIV_z" + id, now, lv, right, lv - d * 0.6 * atr, d > 0 ? C'20,80,60' : C'105,38,32');
          VTxt("TAIV_zt" + id, now + 300, lv - d * 0.3 * atr, StringFormat("%s kutish: %.2f (%s)", d > 0 ? "BUY" : "SELL", lv, pl[best].name), clrWhite, 9);
-         VSeg("TAIV_za" + id, now + 300 * 8, lv, now + 300 * 11, lv + d * 2.0 * atr, c, STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
+         VSeg("TAIV_za" + id, now + 300 * (d > 0 ? 10 : 4), lv, now + 300 * (d > 0 ? 12 : 6), lv + d * 1.1 * atr, c, STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
         }
+   ObjectsDeleteAll(0, "TAIP_");                  // the panel is rebuilt on top of the drawings
   }
 
 // the open trade: red loss box, green profit box, live result
@@ -420,8 +447,8 @@ void PLine(const int row, const string s, const color c, const int size = 9)
    if(ObjectFind(0, n) < 0)
      {
       ObjectCreate(0, n, OBJ_LABEL, 0, 0, 0); ObjectSetInteger(0, n, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-      ObjectSetInteger(0, n, OBJPROP_XDISTANCE, 16); ObjectSetInteger(0, n, OBJPROP_YDISTANCE, 26 + row * 17);
-      ObjectSetString(0, n, OBJPROP_FONT, "Segoe UI"); VObj(n, c, false);
+      ObjectSetInteger(0, n, OBJPROP_XDISTANCE, 16); ObjectSetInteger(0, n, OBJPROP_YDISTANCE, 28 + row * 21);
+      ObjectSetString(0, n, OBJPROP_FONT, "Segoe UI"); VObj(n, c, false); ObjectSetInteger(0, n, OBJPROP_ZORDER, 2);
      }
    ObjectSetInteger(0, n, OBJPROP_FONTSIZE, size); ObjectSetInteger(0, n, OBJPROP_COLOR, c); ObjectSetString(0, n, OBJPROP_TEXT, s == "" ? " " : s);
   }
@@ -433,7 +460,7 @@ void Panel()
      {
       ObjectCreate(0, "TAIP_bg", OBJ_RECTANGLE_LABEL, 0, 0, 0);
       ObjectSetInteger(0, "TAIP_bg", OBJPROP_XDISTANCE, 8); ObjectSetInteger(0, "TAIP_bg", OBJPROP_YDISTANCE, 20);
-      ObjectSetInteger(0, "TAIP_bg", OBJPROP_XSIZE, 415); ObjectSetInteger(0, "TAIP_bg", OBJPROP_YSIZE, 260);
+      ObjectSetInteger(0, "TAIP_bg", OBJPROP_XSIZE, 575); ObjectSetInteger(0, "TAIP_bg", OBJPROP_YSIZE, 312);
       ObjectSetInteger(0, "TAIP_bg", OBJPROP_BGCOLOR, C'24,20,18'); ObjectSetInteger(0, "TAIP_bg", OBJPROP_BORDER_TYPE, BORDER_FLAT);
       VObj("TAIP_bg", C'120,75,35', false);
      }
@@ -602,8 +629,8 @@ int SigCRT(double &sl, double &tp)
 
 int SigPDHL(double &sl)
   {
-   double ph = iHigh(_Symbol, PERIOD_D1, 1), pl = iLow(_Symbol, PERIOD_D1, 1), atr = Buf(hA15, 1);
-   MqlRates b[]; if(CopyRates(_Symbol, PERIOD_M15, 1, 1, b) != 1 || atr <= 0 || ph <= 0) return(0);
+   double ph = 0, pl = 0, atr = Buf(hA15, 1);
+   MqlRates b[]; if(!PrevDay(ph, pl) || CopyRates(_Symbol, PERIOD_M15, 1, 1, b) != 1 || atr <= 0) return(0);
    if(b[0].high > ph && b[0].close < ph && b[0].open < ph) { sl = b[0].high + 0.1 * atr; return(-1); }
    if(b[0].low < pl && b[0].close > pl && b[0].open > pl) { sl = b[0].low - 0.1 * atr; return(1); }
    return(0);
