@@ -13,7 +13,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.30"
+#property version "0.31"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..5 = run only this setup, 0 = use switches
@@ -26,7 +26,9 @@ input int    InpBias         = 1;     // 1 = setups 2..5 trade only with the M15
 input double InpRiskUsd      = 25.0;
 input double InpMinLot       = 0.01;
 input double InpMaxLot       = 0.10;
-input double InpTakeUsd      = 15.0;  // 0 = off
+input double InpSmallRisk    = 10.0;  // setups 1,2,4 lost on real ticks: small test size only (0 = full size)
+input double InpSmallMaxLot  = 0.02;
+input double InpTakeUsd      = 20.0;  // full-size trades; small trades use a proportional target. 0 = off
 input bool   InpBreakeven    = true;
 input double InpDailyLossPct = 3.0;
 input int    InpMaxTrades    = 10;
@@ -62,7 +64,7 @@ int OnInit()
    g_tester = (bool)MQLInfoInteger(MQL_TESTER);
    if(!g_tester && AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO) { Print("DEMO only"); return(INIT_FAILED); }
    if(_Symbol != "XAUUSD") { Print("XAUUSD only"); return(INIT_FAILED); }
-   if(InpMaxLot > 0.10 || InpMinLot > InpMaxLot || InpRiskUsd > 25.0) { Print("lot cap 0.10, risk cap 25 USD"); return(INIT_FAILED); }
+   if(InpMaxLot > 0.10 || InpMinLot > InpMaxLot || InpRiskUsd > 25.0 || InpSmallRisk > InpRiskUsd) { Print("lot cap 0.10, risk cap 25 USD"); return(INIT_FAILED); }
    g_tr.SetDeviationInPoints(30);
    hA5   = iATR(_Symbol, PERIOD_M5, 14);
    hA15  = iATR(_Symbol, PERIOD_M15, 14);
@@ -74,7 +76,7 @@ int OnInit()
       ChartSetInteger(0, CHART_SHOW_TRADE_LEVELS, true);
       ChartSetInteger(0, CHART_AUTOSCROLL, true);
       ChartSetInteger(0, CHART_SHIFT, true);
-      J("INIT", StringFormat("MULTI v0.3 sweep=%d london=%d ny=%d crt=%d pdhl=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
+      J("INIT", StringFormat("MULTI v0.31 sweep=%d london=%d ny=%d crt=%d pdhl=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
         InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
       EventSetTimer(5);
       Panel();
@@ -90,6 +92,8 @@ bool On(const int s)
    if(InpOnly > 0) return(InpOnly == s);
    return(s == 1 ? InpUseSweep : s == 2 ? InpUseLondon : s == 3 ? InpUseNY : s == 4 ? InpUseCRT : InpUsePDHL);
   }
+
+bool Small(const int s) { return(InpSmallRisk > 0 && (s == 1 || s == 2 || s == 4)); }
 
 double Buf(const int h, const int shift) { double b[]; return(CopyBuffer(h, 0, shift, 1, b) == 1 ? b[0] : 0); }
 
@@ -144,6 +148,16 @@ bool NewsNear()
    return(false);
   }
 
+void Line(const string name, const double price, const color c, const string text)
+  {
+   if(price <= 0) return;
+   if(ObjectFind(0, name) < 0) ObjectCreate(0, name, OBJ_HLINE, 0, 0, price);
+   ObjectSetDouble(0, name, OBJPROP_PRICE, price);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, c);
+   ObjectSetInteger(0, name, OBJPROP_STYLE, STYLE_DASH);
+   ObjectSetString(0, name, OBJPROP_TEXT, text);
+  }
+
 void Panel()
   {
    if(g_tester) return;
@@ -154,8 +168,10 @@ void Panel()
       pos = StringFormat("%s %.2f lot @ %.2f  SL %.2f  TP %.2f  foyda %+.2f $", PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY ? "BUY" : "SELL",
                          PositionGetDouble(POSITION_VOLUME), PositionGetDouble(POSITION_PRICE_OPEN), PositionGetDouble(POSITION_SL),
                          PositionGetDouble(POSITION_TP), PositionGetDouble(POSITION_PROFIT));
+   Line("TAI_PDH", iHigh(_Symbol, PERIOD_D1, 1), clrOrange, "Kechagi cho'qqi");
+   Line("TAI_PDL", iLow(_Symbol, PERIOD_D1, 1), clrDeepSkyBlue, "Kechagi tub");
    int b = Bias();
-   Comment(StringFormat("TAI XAU ROBOT v0.3  (DEMO)\nBalans %.2f $   Equity %.2f $\nBugun: %d savdo, %d yutuq, %d zarar, natija %+.2f $\nTrend M15: %s   Yangilik pauzasi: %s\nHozir: %s",
+   Comment(StringFormat("TAI XAU ROBOT v0.31  (DEMO)\nBalans %.2f $   Equity %.2f $\nBugun: %d savdo, %d yutuq, %d zarar, natija %+.2f $\nTrend M15: %s   Yangilik pauzasi: %s\nHozir: %s",
            AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY), n, w, ls, pnl,
            b > 0 ? "YUQORIGA" : b < 0 ? "PASTGA" : "aniq emas", NewsNear() ? "HA" : "yo'q", pos));
   }
@@ -175,7 +191,8 @@ void Manage(const ulong t)
    double open = PositionGetDouble(POSITION_PRICE_OPEN), sl = PositionGetDouble(POSITION_SL), tp = PositionGetDouble(POSITION_TP);
    double prof = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
    g_tr.SetExpertMagicNumber(mg);
-   if(InpTakeUsd > 0 && prof >= InpTakeUsd)
+   double take = Small((int)(mg - InpMagic)) ? InpTakeUsd * InpSmallRisk / InpRiskUsd : InpTakeUsd;
+   if(InpTakeUsd > 0 && prof >= take)
      {
       if(g_tr.PositionClose(t)) J("TAKE_USD", StringFormat("ticket=%I64u profit=%.2f", t, prof));
       return;
@@ -206,7 +223,7 @@ bool Enter(const int s, const int dir, double sl, double tp, const double rr, co
    if((tp - e) * dir < 0.8 * dist) { J("SKIP_RR", StringFormat("%s dir=%d", g_names[s], dir)); return(false); }
    double ct = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_CONTRACT_SIZE);
    double unit = ct * (dist + (ask - bid));
-   double lots = MathMin(InpMaxLot, MathFloor(InpRiskUsd / unit * 100.0 + 1e-9) / 100.0);
+   double lots = MathMin(Small(s) ? InpSmallMaxLot : InpMaxLot, MathFloor((Small(s) ? InpSmallRisk : InpRiskUsd) / unit * 100.0 + 1e-9) / 100.0);
    if(lots < InpMinLot) { J("SKIP_RISK", StringFormat("%s dist=%.2f", g_names[s], dist)); return(false); }
    sl = NormalizeDouble(sl, _Digits); tp = NormalizeDouble(tp, _Digits);
    g_tr.SetExpertMagicNumber(InpMagic + s);
