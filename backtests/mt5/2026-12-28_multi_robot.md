@@ -1,0 +1,27 @@
+# TAI_XAU_Multi — videolardan olingan usullar tekshiruvi (2026-12-28)
+
+Depozit 3000 USD, savdo riski ≤25 USD, bir vaqtda bitta pozitsiya. v0.30.
+
+## Haqiqiy tick (Model 4), 2026-09-01…12-27, 15 USD da yopish, trend filtrisiz
+| Usul | Savdo | Natija USD | PF | DD % |
+|---|---|---|---|---|
+| SWEEP (oldingi M5 robot kirishi, trend filtri bilan) | 121 | −346.38 | 0.73 | 13.3 |
+| LONDON 15 daqiqa retest | 61 | −128.87 | 0.79 | 7.8 |
+| NY 15 daqiqa retest | 54 | +13.96 | 1.03 | 2.2 |
+| CRT M15 | 299 | −555.12 | 0.81 | 21.1 |
+| PDHL kechagi cho'qqi/tub | 91 | +134.67 | 1.19 | 4.4 |
+| NY + CRT + PDHL birga | 435 | −276.38 | 0.93 | 17.3 |
+
+## Haqiqiy tick, 2025-12-01…2026-08-31
+| Usul | Yopish | Savdo | Natija USD | PF | DD % |
+|---|---|---|---|---|---|
+| NY | 15 | 128 | −18.42 | 0.98 | 8.0 |
+| NY | 30 | 128 | +50.84 | 1.05 | 9.1 |
+| PDHL | 15 | 222 | −80.59 | 0.96 | 12.5 |
+| PDHL | 30 | 203 | +64.99 | 1.03 | 10.4 |
+
+## Xulosa
+- M1 OHLC testi natijani oshirib ko'rsatgan: masalan CRT sentyabr–dekabrda M1 OHLC'da +164.87, haqiqiy tickda −555.12. Kichik foydada yopiladigan usullar uchun M1 OHLC'ga ishonib bo'lmaydi. v0.2 dagi "+558 USD" ham shu modelda olingan.
+- Hech bir usulda isbotlangan ustunlik YO'Q. NY va PDHL nol atrofida.
+- Usullar sentyabr–dekabr natijasini ko'rgandan keyin tanlandi, shuning uchun bu davr endi mustaqil tekshiruv emas.
+- v0.31 (zarar bergan usullar ≤0.02 lot, NY/PDHL ≤25 USD risk, 20 USD da yopish) hali kompilyatsiya ham, test ham QILINMAGAN.
