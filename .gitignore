@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.mcp.json
+*.token
+.env
+.env.*
+backtests/data/
+sources/*.json
+*.ex5
+*.zip
