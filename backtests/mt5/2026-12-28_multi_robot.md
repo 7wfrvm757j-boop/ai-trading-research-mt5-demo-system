@@ -28,3 +28,4 @@ Depozit 3000 USD, savdo riski ≤25 USD, bir vaqtda bitta pozitsiya. v0.30.
   - 20 USD da yopish: 520 savdo, -89.59 USD, PF 0.97, DD 8.0%
   - 30 USD da yopish: 503 savdo, +75.93 USD, PF 1.03, DD 6.2%
 - v0.31 demo'da 16:20 server (19:20 Toshkent) dan ishlayapti, 20 USD da yopish bilan (foydalanuvchi tanlovi 10-20 USD).
+- v0.41: grafikda jonli tahlil (savdo qoidalariga ta'sir qilmaydi) va bitta qoida tuzatishi: "kechagi kun" uchun bayram shamlari (10 kunlik o'rtacha diapazonning 30% idan kichik) o'tkazib yuboriladi. Haqiqiy tick, 2026-09-01...12-27: 20 USD da yopish 526 savdo, -94.83 USD, PF 0.96; 30 USD da 510 savdo, +53.41 USD, PF 1.02. Demo'da 16:37 server (19:37 Toshkent) dan.
