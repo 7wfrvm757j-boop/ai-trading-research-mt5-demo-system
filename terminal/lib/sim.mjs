@@ -1,7 +1,7 @@
 // Fills on one-minute data with the broker's own bid and ask. When a minute touches stop and target, the stop counts.
 import { HOURS, finish } from './strategies.mjs';
 export const COST = { slip: 0.05, commission: 0.06 };   // USD per ounce: slippage on market entry and on stops, commission per round trip
-export const MAXHOLD = 480 * 60, FLAT = 23.75 * 3600;   // seconds; no position is held over the daily close
+export const MAXHOLD = 480 * 60, FLAT = 22.75 * 3600;   // seconds; flat at 22:45, because the broker's gold session has ended at 23:00 since March 2026
 
 // m1: {n,t,o,h,l,c,ah,al,sp}; ctx from prepare(); returns trades
 export function backtest(ctx, m1, m5to1, strat, p, { from = 0, to = Infinity, cost = COST, extra = 0, exit = 'target' } = {}) {

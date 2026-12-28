@@ -28,7 +28,7 @@ void OnTick()
   {
    MqlTick q; if(!SymbolInfoTick(_Symbol, q)) return; long now = q.time;
    if(PositionsTotal() > 0 && PositionSelect(_Symbol))
-     { long o = PositionGetInteger(POSITION_TIME); if(now >= o + 480 * 60 || now >= o - o % 86400 + 85500) T.PositionClose(_Symbol); return; }
+     { long o = PositionGetInteger(POSITION_TIME); if(now >= o + 480 * 60 || now >= o - o % 86400 + 81900) T.PositionClose(_Symbol); return; }
    if(OrdersTotal() > 0) { if(now >= (long)cancelAt) T.OrderDelete(OrderGetTicket(0)); return; }
    while(nx < ArraySize(S) && S[nx].t < now - 600) nx++;
    if(nx >= ArraySize(S) || now < S[nx].t) return;
