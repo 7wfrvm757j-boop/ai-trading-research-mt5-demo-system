@@ -52,7 +52,7 @@ function smc(s) {
       fib: hi > lo ? [0.382, 0.5, 0.618].map(f => ({ f, price: r2(up ? hi - f * (hi - lo) : lo + f * (hi - lo)) })) : [], fvg: fvgs(b, a, 3), ob: orderBlocks(b, q, 2), levels: levels(b, q, A, px, 6), sweeps: sweeps(b, q, 24).slice(-3) };
   }
   const e = out.M15.event, sw = out.M15.sweeps.at(-1);
-  return { say: `M15: ${e ? `${e.type} ${word(e.dir)} ${e.level.toFixed(2)}` : 'tuzilish yo\'q'}, narx ${out.H1.zone || '-'} zonada (H1).` + (sw ? ` Likvidlik ${sw.level.toFixed(2)} da olingan (${hhmm(sw.t)}).` : ''), vote: Math.sign(out.H1.trend + out.M15.trend), tf: out };
+  return { say: `M15: ${e ? `${e.type} ${word(e.dir)} ${e.level.toFixed(2)}` : 'tuzilish yo\'q'}, narx ${out.H1.zone || '-'} zonada (H1).` + (sw ? ` Likvidlik ${sw.level.toFixed(2)} da olingan (${hhmm(sw.t)} server).` : ''), vote: Math.sign(out.H1.trend + out.M15.trend), tf: out };
 }
 // ---------- 11 Research: which strategies are allowed ----------
 function research(s) {
@@ -150,7 +150,7 @@ function controller(s) {
   const down = AGENTS.filter(([id]) => id !== 'controller' && s.status[id]?.status !== 'ONLINE').map(x => x[1]), V = [['scanner', s.out.scanner?.vote], ['volume', s.out.volume?.vote], ['structure', s.out.structure?.vote]];
   for (const c of s.cands) { const adv = V.map(([k, v]) => ({ agent: k, vote: v === undefined ? null : v * c.dir })), hard = [['scanner', true], ['tp', !!c.tps], ['sizer', c.lots > 0], ['risk', c.riskOk], ['reviewer', c.reviewOk], ['research', s.approved?.[c.strategy]], ['stopguard', !s.stopNew]]; c.consensus = { yes: hard.filter(x => x[1]).length, of: hard.length, no: hard.filter(x => !x[1]).map(x => x[0]), advice: adv }; c.final = !down.length && hard.every(x => x[1]); }
   const best = s.cands.filter(c => c.final).sort((a, b) => b.T - a.T)[0], near = [...s.cands].sort((a, b) => a.blocks.length - b.blocks.length || b.T - a.T)[0]; let reason = [];
-  if (!best) { if (down.length) reason.push('Agent ishlamayapti: ' + down.join(', ')); reason.push(...(s.gates || []).filter(g => !g.ok).map(g => `${g.name}: ${g.value} (kerak: ${g.limit})`)); if (near) reason.push(...near.gates.filter(g => !g.ok).map(g => `${near.strategy}, ${g.name}: ${g.value}`), ...near.review); else reason.push(`9 strategiyadan birortasi ${hhmm(s.T || 0)} da setup topmadi`); }
+  if (!best) { if (down.length) reason.push('Agent ishlamayapti: ' + down.join(', ')); reason.push(...(s.gates || []).filter(g => !g.ok).map(g => `${g.name}: ${g.value} (kerak: ${g.limit})`)); if (near) reason.push(...near.gates.filter(g => !g.ok).map(g => `${near.strategy}, ${g.name}: ${g.value}`), ...near.review); else reason.push(`9 strategiyadan birortasi ${hhmm(s.T || 0)} server shamida setup topmadi`); }
   s.decision = { action: best ? (best.dir > 0 ? 'BUY' : 'SELL') : 'NO TRADE', signal: best || null, candidate: best ? null : near || null, reason, at: s.live.server_time };
   return { say: best ? `${s.decision.action}: ${best.strategy}, ${best.consensus.yes}/${best.consensus.of} agent rozi.` : `NO TRADE. ${reason[0] || ''}`, action: s.decision.action };
 }

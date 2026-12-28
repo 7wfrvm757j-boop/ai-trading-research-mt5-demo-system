@@ -12,3 +12,17 @@
 | — | MQL5 docs (CalendarValueHistory, OrderCalcProfit, SYMBOL_TRADE_TICK_VALUE_LOSS) | EA kodi | Kompilyator tomonidan tasdiqlandi (0 xato) |
 
 Hali o'rganilmagan: MQL5 CodeBase, CFTC risk materiallari, akademik tadqiqotlar (masalan, sessiya-breakout va intraday momentum bo'yicha), Investing kalendari, TradingView.
+
+## 2026-12-29: Arwaz Az va o'xshash loyihalar
+
+| Manba | Nima olindi | Holat |
+|---|---|---|
+| https://www.arwazaz.com/ , /ai-trading-desk , /free-gold-forex , /free-ai-agents , /strategic-engine , /project-broker-risk-layer , /project-agent-orchestrator , /project-quant-research-engine , /mcp-backtest-audit , /mcp-bot-monitor , /mcp-account-connector , /mcp-risk-manager | Arxitektura tavsifi, vositalar ro'yxati, PDF sarlavhalari | O'qildi (ochiq matn) |
+| https://arwaz-az.vercel.app/free | Asosiy saytning nusxasi, PDF yig'indisi | Yuklandi |
+| 25 ta PDF (J.A.R.V.I.S., Self-Improving Bot, AI Quant Research Factory, Gold Algo Trading, OpenTerminalUI × Claude) | — | **Olinmadi**: ism, email, telefon so'raydi |
+| 15 ta MCP vositasi | — | **Olinmadi**: ism, email, WhatsApp so'raydi, fayl WhatsApp orqali yuboriladi |
+| `/downloads/`, `/learn`, `/student` | — | **Kirilmadi**: robots.txt avtomatik kirishni taqiqlaydi |
+| https://www.instagram.com/arwazaz_/ | — | **Olinmadi**: login so'raydi; post va reels ko'rilmadi |
+| https://github.com/Hitheshkaranth/OpenTerminalUI | README: MCP server, walk-forward, Monte Carlo, SIMULATED belgisi | O'qildi |
+| https://github.com/flukelaster/ai-trading-agent , https://github.com/cubexch/ai-fund , https://github.com/leeroyanesu/metatrader-mcp-server , https://github.com/AmaLS367/TradeMcp | README | O'qildi, kod ishga tushirilmadi |
+| https://github.com/OpenKrab/ClawGold | — | README topilmadi (404) |
