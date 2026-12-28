@@ -1,0 +1,219 @@
+{
+ "generated_utc": "2026-12-28T14:57:35+00:00",
+ "data_last_bar_utc": "2026-12-28 14:45",
+ "stale_min": 12.6,
+ "source": "Manba: MT5 XAUUSD (MetaQuotes-Demo)",
+ "price": 3586.68,
+ "atr_m15": 7.27,
+ "atr_h1": 14.18,
+ "atr_h4": 26.24,
+ "h4": {
+  "trend": "BEARISH",
+  "struct": [
+   "HL",
+   "LH",
+   "LL",
+   "LH"
+  ],
+  "ema50": 3637.53,
+  "ema200": 3656.02
+ },
+ "h1": {
+  "trend": "BEARISH",
+  "struct": [
+   "LH",
+   "LL",
+   "HH",
+   "HL"
+  ],
+  "ema50": 3614.24,
+  "ema200": 3642.34
+ },
+ "m15_last_events": [
+  {
+   "t": "2026-12-27 23:30:00+00:00",
+   "type": "BOS",
+   "dir": "down",
+   "level": 3627.46
+  },
+  {
+   "t": "2026-12-28 02:00:00+00:00",
+   "type": "BOS",
+   "dir": "down",
+   "level": 3616.49
+  },
+  {
+   "t": "2026-12-28 07:30:00+00:00",
+   "type": "BOS",
+   "dir": "down",
+   "level": 3597.41
+  },
+  {
+   "t": "2026-12-28 13:15:00+00:00",
+   "type": "BOS",
+   "dir": "down",
+   "level": 3588.31
+  }
+ ],
+ "sr": [
+  {
+   "price": 3567.95,
+   "touches": 3
+  },
+  {
+   "price": 3584.02,
+   "touches": 2
+  },
+  {
+   "price": 3616.23,
+   "touches": 7
+  },
+  {
+   "price": 3629.94,
+   "touches": 1
+  },
+  {
+   "price": 3641.39,
+   "touches": 2
+  },
+  {
+   "price": 3652.72,
+   "touches": 2
+  },
+  {
+   "price": 3662.1,
+   "touches": 3
+  }
+ ],
+ "fvg": [
+  {
+   "dir": "bear",
+   "top": 3651.67,
+   "bot": 3647.94,
+   "filled": 0.46
+  },
+  {
+   "dir": "bear",
+   "top": 3629.55,
+   "bot": 3627.46,
+   "filled": 0.0
+  },
+  {
+   "dir": "bear",
+   "top": 3624.34,
+   "bot": 3618.73,
+   "filled": 0.23
+  },
+  {
+   "dir": "bear",
+   "top": 3610.96,
+   "bot": 3608.37,
+   "filled": 0.84
+  },
+  {
+   "dir": "bear",
+   "top": 3591.59,
+   "bot": 3588.53,
+   "filled": 0
+  }
+ ],
+ "ob": [
+  {
+   "dir": "bear",
+   "top": 3655.6,
+   "bot": 3652.93,
+   "src": "CHoCH"
+  },
+  {
+   "dir": "bear",
+   "top": 3618.73,
+   "bot": 3617.23,
+   "src": "BOS"
+  },
+  {
+   "dir": "bear",
+   "top": 3610.54,
+   "bot": 3606.65,
+   "src": "BOS"
+  },
+  {
+   "dir": "bear",
+   "top": 3600.05,
+   "bot": 3591.57,
+   "src": "BOS"
+  }
+ ],
+ "liquidity": {
+  "PDH": 3662.62,
+  "PDL": 3606.57,
+  "Asia H": 3643.21,
+  "Asia L": 3585.26,
+  "eq": [
+   {
+    "kind": "H",
+    "price": 3662.62
+   },
+   {
+    "kind": "H",
+    "price": 3649.21
+   }
+  ]
+ },
+ "bias": "SELL",
+ "verdict": "SELL LIMIT — zona 3617.23–3624.34  (narx zonaga kelmaguncha kirmang)",
+ "pick": "SELL",
+ "plans": {
+  "BUY": null,
+  "SELL": {
+   "zone_top": 3624.34,
+   "zone_bot": 3617.23,
+   "kinds": [
+    "FVG",
+    "OB"
+   ],
+   "sr_confluence": true,
+   "liquidity_before_zone": false,
+   "entry": 3620.07,
+   "sl": 3627.34,
+   "tp": [
+    3606.57,
+    3601.9,
+    3585.26
+   ],
+   "rr": [
+    1.86,
+    2.5,
+    4.79
+   ],
+   "risk_usd_001": 7.27,
+   "dist_atr1": 2.35,
+   "invalid": 3627.34
+  }
+ },
+ "scores": {
+  "BUY": {
+   "score": 0,
+   "why": [
+    "zona topilmadi"
+   ]
+  },
+  "SELL": {
+   "score": 70,
+   "why": [
+    "H4 trend BEARISH",
+    "H1 trend BEARISH",
+    "M15 oxirgi BOS pastga",
+    "zona: OB + FVG konfluensiya",
+    "zona H1/H4 S/R bilan mos",
+    "TP1 RR 1:1.86",
+    "bayram haftasi — likvidlik past"
+   ]
+  }
+ },
+ "no_trade_reason": "",
+ "invalid": "M15 sham 3627.34 dan yuqorida yopilsa (struktura buziladi); H1 trend o'zgarsa; 8 soat ichida narx zonaga kelmasa — signal eskiradi",
+ "avoid": "zonada M15 tasdiq shami (rejection/engulfing yoki M5 CHoCH) bo'lmasa; spread > 0.40 bo'lsa; yangilikdan ±30 daqiqa: Wed 30 19:00 UTC FOMC Meeting Minutes; bayram haftasi: past likvidlik, keskin sakrashlar",
+ "news": [
+  "Wed 30 19:00 UTC FOMC Meeting Minutes"
+ ]
+}
