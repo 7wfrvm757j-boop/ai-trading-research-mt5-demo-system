@@ -1,8 +1,9 @@
 //+------------------------------------------------------------------+
 //| TAI_PlaceDemoOrder.mq5                                           |
 //| Places ONE XAUUSD order on a DEMO account from an analysis plan. |
-//| Hard rules: demo only, XAUUSD only, SL mandatory, risk <= 0.5%,  |
-//| lot 0.01 (never more), pending orders expire.                    |
+//| Hard rules: demo only, XAUUSD only, SL mandatory, pending orders |
+//| expire. Default lot 0.01 with risk <= 0.5%. A larger lot the     |
+//| user asked for: at most 0.10 and risk <= 25 USD.                 |
 //| Result appended to Common\Files\TAI_analyst\orders.txt           |
 //+------------------------------------------------------------------+
 #property script_show_inputs
@@ -16,6 +17,8 @@ input double InpSL        = 0;      // mandatory
 input double InpTP        = 0;
 input int    InpExpireMin = 480;    // pending order lifetime
 input long   InpMagic     = 2026100;
+input double InpLots      = 0.01;   // above 0.01 only when the user asked for it
+input long   InpReplace   = 0;      // after success delete pending orders with this magic, 0 = none
 input string InpComment   = "TAI analyst plan";
 
 void Out(const string s)
@@ -45,12 +48,14 @@ void OnStart()
    if(InpTP > 0 && ((buy && InpTP <= entry) || (!buy && InpTP >= entry))) { Out("REFUSED: TP on wrong side"); return; }
    if(!mkt && ((InpType == ORD_BUY_LIMIT && entry >= t.ask) || (InpType == ORD_SELL_LIMIT && entry <= t.bid)))
      { Out(StringFormat("REFUSED: limit price %.2f is on the wrong side of market bid=%.2f ask=%.2f", entry, t.bid, t.ask)); return; }
-   double lots = 0.01;
+   double lots = NormalizeDouble(InpLots, 2);
+   if(lots < 0.01 || lots > 0.10) { Out("REFUSED: lot must be 0.01-0.10"); return; }
    double contract = SymbolInfoDouble("XAUUSD", SYMBOL_TRADE_CONTRACT_SIZE);
    double bal = AccountInfoDouble(ACCOUNT_BALANCE);
    double riskUsd = lots * contract * (MathAbs(entry - InpSL) + (t.ask - t.bid));
    double riskPct = riskUsd / bal * 100.0;
-   if(riskPct > 0.5) { Out(StringFormat("REFUSED: risk %.2f%% > 0.5%% (%.2f USD)", riskPct, riskUsd)); return; }
+   if(lots > 0.01 && riskUsd > 25.0) { Out(StringFormat("REFUSED: risk %.2f USD > 25 USD", riskUsd)); return; }
+   if(lots <= 0.01 && riskPct > 0.5) { Out(StringFormat("REFUSED: risk %.2f%% > 0.5%% (%.2f USD)", riskPct, riskUsd)); return; }
    CTrade tr; tr.SetExpertMagicNumber(InpMagic); tr.SetDeviationInPoints(30);
    bool ok;
    datetime exp = TimeCurrent() + InpExpireMin * 60;
@@ -64,4 +69,12 @@ void OnStart()
    Out(StringFormat("%s type=%d lots=%.2f entry=%.2f sl=%.2f tp=%.2f risk=%.2fUSD(%.3f%%) retcode=%u order=%I64u deal=%I64u price=%.2f bid=%.2f ask=%.2f",
        ok ? "PLACED" : "FAILED", (int)InpType, lots, entry, InpSL, InpTP, riskUsd, riskPct, tr.ResultRetcode(),
        tr.ResultOrder(), tr.ResultDeal(), tr.ResultPrice(), t.bid, t.ask));
+   if(!ok || InpReplace <= 0 || InpReplace == InpMagic) return;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      ulong o = OrderGetTicket(i);
+      if(o == 0 || OrderGetInteger(ORDER_MAGIC) != InpReplace || OrderGetString(ORDER_SYMBOL) != "XAUUSD") continue;
+      bool del = tr.OrderDelete(o);
+      Out(StringFormat("%s old order=%I64u magic=%I64d", del ? "DELETED" : "DELETE_FAILED", o, InpReplace));
+     }
   }
