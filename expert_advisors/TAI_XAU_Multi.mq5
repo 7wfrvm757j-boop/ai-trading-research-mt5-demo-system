@@ -7,21 +7,26 @@
 //|  4 CRT    M15 candle range theory: sweep of candle 1 by candle 2,|
 //|           close back inside, target = other end of candle 1      |
 //|  5 PDHL   M15 sweep of previous day high/low, close back inside  |
+//|  6 IMPULSE strong M5 close beyond the last 12 bars, M15 trend side|
 //| Guards: DEMO + XAUUSD only, SL always, lot sized to InpRiskUsd,  |
 //| lot <= 0.10, daily loss cap, max trades, 2 losses -> setup off,  |
 //| spread cap, high-impact USD news pause (live only).              |
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.41"
+#property version "0.50"
 #include <Trade\Trade.mqh>
 
-input int    InpOnly         = 0;     // tester: 1..5 = run only this setup, 0 = use switches
+input int    InpOnly         = 0;     // tester: 1..6 = run only this setup, 0 = use switches
 input bool   InpUseSweep     = true;
 input bool   InpUseLondon    = true;
 input bool   InpUseNY        = true;
 input bool   InpUseCRT       = true;
 input bool   InpUsePDHL      = true;
+input bool   InpUseImpulse   = false; // setup 6, see backtests/mt5
+input double InpImpAtr       = 1.8;   // impulse bar range in M5 ATR
+input double InpImpStop      = 1.0;   // stop distance as a share of the impulse bar
+input bool   InpImpSmall     = true;  // small test size for setup 6
 input int    InpBias         = 1;     // 1 = setups 2..5 trade only with the M15 EMA50/200 trend
 input double InpRiskUsd      = 25.0;
 input double InpMinLot       = 0.01;
@@ -48,7 +53,7 @@ datetime g_last5 = 0, g_last15 = 0;
 string   g_ev = "";
 bool     g_tester;
 string   g_log = "TAI_scalp_journal.csv";
-string   g_names[6] = {"", "SWEEP", "LONDON", "NY", "CRT", "PDHL"};
+string   g_names[7] = {"", "SWEEP", "LONDON", "NY", "CRT", "PDHL", "IMPULS"};
 
 void J(const string ev, const string s)
   {
@@ -85,8 +90,8 @@ int OnInit()
       g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
       g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
       Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
-      J("INIT", StringFormat("MULTI v0.41 sweep=%d london=%d ny=%d crt=%d pdhl=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
-        InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
+      J("INIT", StringFormat("MULTI v0.50 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
+        InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpUseImpulse, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
       EventSetTimer(2);
       Panel();
      }
@@ -107,10 +112,10 @@ void OnTimer()
 bool On(const int s)
   {
    if(InpOnly > 0) return(InpOnly == s);
-   return(s == 1 ? InpUseSweep : s == 2 ? InpUseLondon : s == 3 ? InpUseNY : s == 4 ? InpUseCRT : InpUsePDHL);
+   return(s == 1 ? InpUseSweep : s == 2 ? InpUseLondon : s == 3 ? InpUseNY : s == 4 ? InpUseCRT : s == 5 ? InpUsePDHL : InpUseImpulse);
   }
 
-bool Small(const int s) { return(InpSmallRisk > 0 && (s == 1 || s == 2 || s == 4)); }
+bool Small(const int s) { return(InpSmallRisk > 0 && (s == 1 || s == 2 || s == 4 || (s == 6 && InpImpSmall))); }
 
 // high/low of the last real trading day: holiday stubs (range under 30% of the 10-day average) are skipped
 bool PrevDay(double &ph, double &pl)
@@ -133,7 +138,7 @@ int Bias()
    return((e50 > e200 && c > e50) ? 1 : (e50 < e200 && c < e50) ? -1 : 0);
   }
 
-bool Mine(const long m) { return(m >= InpMagic && m <= InpMagic + 5); }
+bool Mine(const long m) { return(m >= InpMagic && m <= InpMagic + 6); }
 
 bool OwnPosition(ulong &ticket)
   {
@@ -148,7 +153,7 @@ bool OwnPosition(ulong &ticket)
 // today's closed result, entries, wins, and losses per setup
 void Today(int &n, double &pnl, int &wins, int &losses[])
   {
-   n = 0; pnl = 0; wins = 0; ArrayResize(losses, 6); ArrayInitialize(losses, 0);
+   n = 0; pnl = 0; wins = 0; ArrayResize(losses, 7); ArrayInitialize(losses, 0);
    datetime d0 = TimeCurrent() - TimeCurrent() % 86400;
    if(!HistorySelect(d0, TimeCurrent() + 60)) return;
    for(int i = HistoryDealsTotal() - 1; i >= 0; i--)
@@ -270,6 +275,12 @@ void Plans(Plan &p[])
      {
       if(o15 < ph) AddPlan(p, "KECHAGI CHO'QQI", -1, ph, "M15");   // the rule needs the bar to open on the inner side
       if(o15 > pl) AddPlan(p, "KECHAGI TUB", 1, pl, "M15");
+     }
+   if(InpUseImpulse && bias != 0 && CopyRates(_Symbol, PERIOD_M5, 1, 12, r) == 12)
+     {
+      double hh = r[0].high, ll = r[0].low;
+      for(int i = 1; i < 12; i++) { hh = MathMax(hh, r[i].high); ll = MathMin(ll, r[i].low); }
+      AddPlan(p, "IMPULS", bias, bias < 0 ? ll : hh, "impuls");
      }
    for(int k = 0; k < 2; k++)
      {
@@ -408,11 +419,11 @@ void DrawAnalysis()
         {
          int best = -1;
          for(int i = 0; i < ArraySize(wp); i++)
-            if(wp[i].dir == d && MathAbs(wp[i].level - px) < 12 * atr && (best < 0 || MathAbs(wp[i].level - px) < MathAbs(wp[best].level - px))) best = i;
+            if(wp[i].dir == d && wp[i].note != "impuls" && MathAbs(wp[i].level - px) < 12 * atr && (best < 0 || MathAbs(wp[i].level - px) < MathAbs(wp[best].level - px))) best = i;
          if(best < 0) continue;
          string id = IntegerToString(d); double lv = wp[best].level; color c = d > 0 ? cUp : cDn;
          VRect("TAIV_z" + id, now, lv, right, lv - d * 0.6 * atr, d > 0 ? C'20,80,60' : C'105,38,32');
-         VTxt("TAIV_zt" + id, now + 300, lv - d * 0.3 * atr, StringFormat("%s kutish: %.2f (%s)", d > 0 ? "BUY" : "SELL", lv, wp[best].name), clrWhite, 9);
+         VTxt("TAIV_zt" + id, now + 300, lv - d * 0.3 * atr, StringFormat("%s: narx %.2f ga %s (%s)", d > 0 ? "BUY" : "SELL", lv, lv > px ? "chiqsa" : "tushsa", wp[best].name), clrWhite, 9);
          VSeg("TAIV_za" + id, now + 300 * (d > 0 ? 10 : 4), lv, now + 300 * (d > 0 ? 12 : 6), lv + d * 1.1 * atr, c, STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
         }
    ObjectsDeleteAll(0, "TAIP_");                  // the panel is rebuilt on top of the drawings
@@ -465,9 +476,9 @@ void Panel()
       VObj("TAIP_bg", C'120,75,35', false);
      }
    int n, w, l[]; double pnl; Today(n, pnl, w, l);
-   int ls = 0; for(int i = 0; i < 6; i++) ls += l[i];
+   int ls = 0; for(int i = 0; i < 7; i++) ls += l[i];
    color g = C'205,205,205', gold = C'255,170,70', gr = C'120,230,180', rd = C'255,130,120'; int row = 0;
-   PLine(row++, StringFormat("TAI XAU ROBOT v0.4  DEMO   %s Toshkent", LocalTime(TimeTradeServer())), gold, 10);
+   PLine(row++, StringFormat("TAI XAU ROBOT v0.5  DEMO   %s Toshkent", LocalTime(TimeTradeServer())), gold, 10);
    PLine(row++, StringFormat("Balans %.2f $    Equity %.2f $", AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY)), g);
    PLine(row++, StringFormat("Bugun: %d savdo, %d yutuq, %d zarar, natija %+.2f $", n, w, ls, pnl), pnl >= 0 ? gr : rd);
    PLine(row++, StringFormat("Trend:  H1 %s   M15 %s   M5 %s", TrendWord(g_h150, g_h1200, PERIOD_H1), TrendWord(hE50, hE200, PERIOD_M15), TrendWord(g_m550, g_m5200, PERIOD_M5)), g);
@@ -486,6 +497,7 @@ void Panel()
      {
       bool q = p[i].note == "M15"; string s;
       if(p[i].note == "retest") s = StringFormat("%s %s: %.2f ga qaytib ushlab qolsa", p[i].name, p[i].dir > 0 ? "BUY" : "SELL", p[i].level);
+      else if(p[i].note == "impuls") s = StringFormat("IMPULS %s: kuchli M5 sham %.2f dan %s yopilsa", p[i].dir > 0 ? "BUY" : "SELL", p[i].level, p[i].dir > 0 ? "tepada" : "pastda");
       else
         {
          bool hit = p[i].dir < 0 ? (q ? hiq : hi0) > p[i].level : (q ? loq : lo0) < p[i].level;
@@ -636,6 +648,19 @@ int SigPDHL(double &sl)
    return(0);
   }
 
+int SigImpulse(double &sl)
+  {
+   MqlRates r[]; ArraySetAsSeries(r, true);
+   double atr = Buf(hA5, 2);                     // ATR before the impulse bar
+   if(atr <= 0 || CopyRates(_Symbol, PERIOD_M5, 1, 13, r) != 13) return(0);
+   double hh = r[1].high, ll = r[1].low, rng = r[0].high - r[0].low, body = r[0].close - r[0].open;
+   for(int i = 2; i <= 12; i++) { hh = MathMax(hh, r[i].high); ll = MathMin(ll, r[i].low); }
+   if(rng < InpImpAtr * atr || MathAbs(body) < 0.6 * rng) return(0);
+   int d = (body > 0 && r[0].close > hh) ? 1 : (body < 0 && r[0].close < ll) ? -1 : 0;
+   if(d != 0) sl = r[0].close - d * (InpImpStop * rng + 0.1 * atr);
+   return(d);
+  }
+
 void OnTick()
   {
    ulong t = 0;
@@ -656,8 +681,9 @@ void OnTick()
    if(n >= InpMaxTrades || pnl <= -InpDailyLossPct / 100.0 * AccountInfoDouble(ACCOUNT_BALANCE)) return;
 
    int bias = Bias();
-   for(int s = 5; s >= 1; s--)                  // higher-timeframe setups first
+   for(int k = 0; k < 6; k++)                   // higher-timeframe setups first, impulse last
      {
+      int s = k < 5 ? 5 - k : 6;
       if(!On(s)) continue;
       double sl = 0, tp = 0, rr = InpRR; int d = 0;
       if(s == 1) { d = SigSweep(sl); rr = 3.0; }
@@ -665,8 +691,9 @@ void OnTick()
       if(s == 3) d = SigORB(16, 30, sl);
       if(s == 4 && new15) d = SigCRT(sl, tp);
       if(s == 5 && new15) d = SigPDHL(sl);
+      if(s == 6) d = SigImpulse(sl);
       if(d == 0) continue;
-      if((s == 1 || InpBias == 1) && d != bias) { J("SKIP_BIAS", StringFormat("%s dir=%d bias=%d", g_names[s], d, bias)); continue; }
+      if((s == 1 || s == 6 || InpBias == 1) && d != bias) { J("SKIP_BIAS", StringFormat("%s dir=%d bias=%d", g_names[s], d, bias)); continue; }
       if(Enter(s, d, sl, tp, rr, losses)) return;
      }
   }
