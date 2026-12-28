@@ -4,7 +4,7 @@ export const COST = { slip: 0.05, commission: 0.06 };   // USD per ounce: slippa
 export const MAXHOLD = 480 * 60, FLAT = 23.75 * 3600;   // seconds; no position is held over the daily close
 
 // m1: {n,t,o,h,l,c,ah,al,sp}; ctx from prepare(); returns trades
-export function backtest(ctx, m1, m5to1, strat, p, { from = 0, to = Infinity, cost = COST, extra = 0 } = {}) {
+export function backtest(ctx, m1, m5to1, strat, p, { from = 0, to = Infinity, cost = COST, extra = 0, exit = 'target' } = {}) {
   const out = [], seen = new Set(), m5 = ctx.m5; let free = 0;
   for (let i = 300; i < m5.n; i++) {
     const T = m5.t[i] + 300; if (T < from) continue; if (T >= to) break; if (T < free) continue;
@@ -20,12 +20,18 @@ export function backtest(ctx, m1, m5to1, strat, p, { from = 0, to = Infinity, co
       if (open < 0) { free = Math.min(end, x < m1.n ? m1.t[x] : end); continue; }
       if (d > 0 && m1.o[open] + m1.sp[open] < entry) entry = m1.o[open] + m1.sp[open]; else if (d < 0 && m1.o[open] > entry) entry = m1.o[open];
     }
-    const dayEnd = m1.t[open] - m1.t[open] % 86400 + FLAT, lim = Math.min(m1.t[open] + MAXHOLD, dayEnd); let x = open, pnl = null, how = '';
+    const dayEnd = m1.t[open] - m1.t[open] % 86400 + FLAT, lim = Math.min(m1.t[open] + MAXHOLD, dayEnd); let x = open, pnl = null, how = '', S = q.sl, best = entry, left = 1, got = 0; const lv = exit === 'thirds' && p.rr > 2 ? [entry + d * q.dist, entry + 2 * d * q.dist] : [];
     for (; x < m1.n; x++) {
       const first = x === open && q.type === 'limit', gapS = d > 0 ? m1.o[x] : m1.o[x] + m1.sp[x];
-      if (m1.t[x] >= lim) { pnl = (gapS - entry) * d; how = 'time'; break; }
-      if (d > 0 ? m1.l[x] <= q.sl : m1.ah[x] >= q.sl) { const e = first ? q.sl : d > 0 ? Math.min(q.sl, m1.o[x]) : Math.max(q.sl, m1.o[x] + m1.sp[x]); pnl = (e - entry) * d - cost.slip; how = 'sl'; break; }
-      if (!first && (d > 0 ? m1.h[x] >= q.tp : m1.al[x] <= q.tp)) { pnl = (q.tp - entry) * d; how = 'tp'; break; }   // the fill minute can only lose
+      if (m1.t[x] >= lim) { pnl = got + left * (gapS - entry) * d; how = 'time'; break; }
+      if (d > 0 ? m1.l[x] <= S : m1.ah[x] >= S) { const e = first ? S : d > 0 ? Math.min(S, m1.o[x]) : Math.max(S, m1.o[x] + m1.sp[x]); pnl = got + left * ((e - entry) * d - cost.slip); how = S === q.sl ? 'sl' : 'moved stop'; break; }
+      if (first) continue;                                                                          // the fill minute can only lose
+      while (lv.length && (d > 0 ? m1.h[x] >= lv[0] : m1.al[x] <= lv[0])) { got += (lv.shift() - entry) * d / 3; left -= 1 / 3; }
+      if (d > 0 ? m1.h[x] >= q.tp : m1.al[x] <= q.tp) { pnl = got + left * (q.tp - entry) * d; how = 'tp'; break; }
+      if (exit === 'breakeven' || exit === 'trail') {                                                // moved stops act from the next minute on
+        best = d > 0 ? Math.max(best, m1.h[x]) : Math.min(best, m1.al[x]); const run = (best - entry) * d;
+        if (run >= q.dist) { const n = exit === 'trail' ? best - d * q.dist : entry; if ((n - S) * d > 0) S = n; }
+      }
     }
     if (pnl === null) break;
     pnl -= cost.commission + extra; out.push({ t: m1.t[open], sig: T, dir: d, type: q.type, entry, sl: q.sl, tp: q.tp, expiry: q.expiry || 0, dist: q.dist, usd: pnl, r: pnl / q.dist, how, exit: m1.t[x], key: g.key });
