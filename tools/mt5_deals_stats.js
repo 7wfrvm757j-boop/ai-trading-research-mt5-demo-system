@@ -36,7 +36,8 @@ function stats(t) {
   const p = 0.5 * erfc(tstat / Math.SQRT2);
   const gw = net.filter(x => x > 0).reduce((a, b) => a + b, 0), gl = -net.filter(x => x < 0).reduce((a, b) => a + b, 0);
   // bootstrap 95% CI of mean R (fixed seed LCG for reproducibility)
-  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  // mulberry32 (32-bit integer math via Math.imul; the earlier float LCG lost precision and biased the CI)
+  let seed = 12345; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let z = Math.imul(seed ^ (seed >>> 15), 1 | seed); z = (z + Math.imul(z ^ (z >>> 7), 61 | z)) ^ z; return ((z ^ (z >>> 14)) >>> 0) / 4294967296; };
   const means = []; for (let b = 0; b < 5000; b++) { let s = 0; for (let i = 0; i < n; i++) s += R[Math.floor(rnd() * n)]; means.push(s / n); }
   means.sort((a, b) => a - b);
   let eq = 0, peak = 0, mdd = 0, cl = 0, mcl = 0;
