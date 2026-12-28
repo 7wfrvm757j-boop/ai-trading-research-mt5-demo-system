@@ -24,4 +24,7 @@ Depozit 3000 USD, savdo riski ≤25 USD, bir vaqtda bitta pozitsiya. v0.30.
 - M1 OHLC testi natijani oshirib ko'rsatgan: masalan CRT sentyabr–dekabrda M1 OHLC'da +164.87, haqiqiy tickda −555.12. Kichik foydada yopiladigan usullar uchun M1 OHLC'ga ishonib bo'lmaydi. v0.2 dagi "+558 USD" ham shu modelda olingan.
 - Hech bir usulda isbotlangan ustunlik YO'Q. NY va PDHL nol atrofida.
 - Usullar sentyabr–dekabr natijasini ko'rgandan keyin tanlandi, shuning uchun bu davr endi mustaqil tekshiruv emas.
-- v0.31 (zarar bergan usullar ≤0.02 lot, NY/PDHL ≤25 USD risk, 20 USD da yopish) hali kompilyatsiya ham, test ham QILINMAGAN.
+- v0.31 (zarar bergan usullar <=0.02 lot, NY/PDHL <=25 USD risk), aniq demo sozlamasi, haqiqiy tick, 2026-09-01...12-27:
+  - 20 USD da yopish: 520 savdo, -89.59 USD, PF 0.97, DD 8.0%
+  - 30 USD da yopish: 503 savdo, +75.93 USD, PF 1.03, DD 6.2%
+- v0.31 demo'da 16:20 server (19:20 Toshkent) dan ishlayapti, 20 USD da yopish bilan (foydalanuvchi tanlovi 10-20 USD).
