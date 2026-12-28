@@ -14,7 +14,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.51"
+#property version "0.52"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..6 = run only this setup, 0 = use switches
@@ -90,7 +90,7 @@ int OnInit()
       g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
       g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
       Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
-      J("INIT", StringFormat("MULTI v0.51 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
+      J("INIT", StringFormat("MULTI v0.52 sweep=%d london=%d ny=%d crt=%d pdhl=%d impulse=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
         InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpUseImpulse, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
       EventSetTimer(2);
       Panel();
@@ -438,8 +438,8 @@ void DrawAnalysis()
          string id = IntegerToString(d); double lv = d > 0 ? nh : nl; color c = d > 0 ? cUp : cDn;
          VRect("TAIV_ny" + id, now + 300, lv, right, lv + d * tg, d > 0 ? C'20,80,60' : C'105,38,32');
          VSeg("TAIV_nye" + id, now, lv, right, lv, c, STYLE_SOLID, 2);
-         VTxt("TAIV_nyt" + id, now + 600, lv + d * tg * 0.5, StringFormat("%s: %.2f dan %s yopilib, qaytib ushlasa  (%.2f lot)", d > 0 ? "BUY" : "SELL", lv, d > 0 ? "tepada" : "pastda", lot), clrWhite, 9);
-         VTxt("TAIV_nyg" + id, right, lv + d * tg, StringFormat("foyda ~%.2f", lv + d * tg), c, 8);
+         VTxt("TAIV_nyt" + id, now + 600, lv + d * tg * 0.32, StringFormat("%s %.2f  (%.2f lot)", d > 0 ? "BUY" : "SELL", lv, lot), clrWhite, 10);
+         VTxt("TAIV_nyg" + id, now + 600, lv + d * tg * 0.75, StringFormat("foyda ~%.2f da", lv + d * tg), c, 9);
         }
       VSeg("TAIV_nysl", now, mid, right, mid, C'255,90,90', STYLE_DOT);
       VTxt("TAIV_nyslt", right, mid, StringFormat("SL %.2f", mid), C'255,90,90', 8);
@@ -450,8 +450,14 @@ void DrawAnalysis()
       ulong o = OrderGetTicket(i);
       if(o == 0 || OrderGetString(ORDER_SYMBOL) != _Symbol) continue;
       double op = OrderGetDouble(ORDER_PRICE_OPEN); bool sell = OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_LIMIT || OrderGetInteger(ORDER_TYPE) == ORDER_TYPE_SELL_STOP;
-      VTxt("TAIV_ord" + IntegerToString(i), now + 600, op + 0.3 * atr, StringFormat("KUTUVCHI %s %.2f  SL %.2f  TP %.2f", sell ? "SELL" : "BUY", op, OrderGetDouble(ORDER_SL), OrderGetDouble(ORDER_TP)), C'255,200,90', 9);
+      VTxt("TAIV_ord" + IntegerToString(i), now + 600, op + 0.3 * atr, StringFormat("KUTUVCHI %s %.2f", sell ? "SELL" : "BUY", op), C'255,200,90', 9);
      }
+   // vertical range: visible candles plus today's New York entry boxes
+   int vis = (int)MathMin(n, MathMax(60, ChartGetInteger(0, CHART_VISIBLE_BARS))); double vh = r[n - 1].high, vl = r[n - 1].low;
+   for(int i = n - vis; i < n; i++) { vh = MathMax(vh, r[i].high); vl = MathMin(vl, r[i].low); }
+   if(nh > 0) { vh = MathMax(vh, nh + 0.7 * (nh - nl)); vl = MathMin(vl, nl - 0.7 * (nh - nl)); }
+   double pad = 0.04 * (vh - vl);
+   ChartSetInteger(0, CHART_SCALEFIX, true); ChartSetDouble(0, CHART_FIXED_MAX, vh + pad); ChartSetDouble(0, CHART_FIXED_MIN, vl - pad);
    ObjectsDeleteAll(0, "TAIP_");                  // the panel is rebuilt on top of the drawings
   }
 
@@ -537,7 +543,11 @@ void Panel()
       double hi = 0, lo = 0; datetime o; int s = OrbState(16, 30, hi, lo, o);
       if(s == 0) PLine(row++, "NY: " + LocalTime(o) + " da boshlanadi", g);
       if(s == 1) PLine(row++, "NY: birinchi 15 daqiqa o'lchanyapti, " + LocalTime(o + 900) + " gacha", g);
-      if(s == 2) PLine(row++, StringFormat("NY: %.2f - %.2f dan chiqishini kutyapti", lo, hi), g);
+      if(s == 2)
+        {
+         PLine(row++, StringFormat("NY BUY: M5 sham %.2f dan tepada yopilib, qaytib ushlasa", hi), gr);
+         PLine(row++, StringFormat("NY SELL: M5 sham %.2f dan pastda yopilib, qaytib o'tolmasa", lo), rd);
+        }
      }
    while(row < 13) PLine(row++, "", g);
    PLine(13, g_ev == "" ? "Oxirgi qaror: hali signal bo'lmadi" : "Oxirgi qaror: " + g_ev, C'160,160,160', 8);
