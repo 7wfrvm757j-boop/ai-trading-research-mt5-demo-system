@@ -29,3 +29,11 @@ shuning uchun dastlabki 54 variantli to'r quyidagi arifmetik to'rga almashtirild
 3. Hech biri 2-bandga mos kelmasa → "strategiya topilmadi", OOS ishlatilmaydi.
 4. Finalist: OOS 2026 (M1 OHLC) + to'liq davr real ticks; spread ×1.5 sezgirlik (`InpMaxSpreadPts` emas — tester custom spread bilan) ; ±20% parametr qo'shnilari.
 5. Qabul: `backtests/ACCEPTANCE_CRITERIA.md` (o'zgarmaydi). O'tmasa — EA qog'oz rejimida qoladi, avtomatik order YOQILMAYDI.
+
+## Forward bosqich (2026-12-28 dan keyin e'lon qilindi, natija ko'rilgandan so'ng)
+2023–2026 ma'lumoti endi "ishlatilgan" (OOS bir marta ko'rildi). Yangi ma'lumot faqat **2026-12-29 dan keyingi** davr.
+Oldindan e'lon qilingan forward gipotezalar (boshqasi qo'shilmaydi, parametrlar o'zgarmaydi):
+- **H1** = S1 p10 (RR 2.5, EMA 20, swing 5) — demo hisobda qog'oz rejimida jonli ishlaydi (EA jurnali).
+- **H2** = S2 p33 (OrBars 8, SlMode 0, RR 1.0, TrendFilter true) — forward davr bo'yicha Strategy Tester bilan tekshiriladi.
+Qabul: ACCEPTANCE_CRITERIA (forward davrda kamida 100 savdo / H2 uchun kamida 60 savdo va 4 hafta), Bonferroni: p < 0.025.
+Avtomatik order faqat mezondan o'tgan gipoteza uchun va foydalanuvchining alohida roziligi bilan yoqiladi.
