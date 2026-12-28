@@ -96,7 +96,7 @@ private:
 
    string            Gv(const string k) { return("TAI_" + IntegerToString(m_magic) + "_" + k); }
    double            Load(const string k, const double def) { return(GlobalVariableCheck(Gv(k)) ? GlobalVariableGet(Gv(k)) : def); }
-   void              Save(const string k, const double v) { GlobalVariableSet(Gv(k), v); }
+   void              Save(const string k, const double v) { GlobalVariableSet(Gv(k), v); if(!MQLInfoInteger(MQL_TESTER)) GlobalVariablesFlush(); }
 
    datetime          DayStartOf(const datetime t) { return(t - (t % 86400)); }
    datetime          WeekStartOf(const datetime t)

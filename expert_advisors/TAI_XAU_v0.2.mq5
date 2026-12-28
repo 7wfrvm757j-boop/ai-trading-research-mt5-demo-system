@@ -25,7 +25,7 @@
 //|    existing positions of this magic are recovered, never doubled. |
 //+------------------------------------------------------------------+
 #property copyright "TRADING_AI_PROJECT"
-#property version   "0.20"
+#property version   "0.21"
 #property description "TAI XAUUSD v0.2 — paper mode by default; demo/tester only"
 
 #include <TAI\TAI_Risk.mqh>
@@ -84,7 +84,9 @@ bool g_tester = false;
 //--- persistent state ------------------------------------------------
 string GvName(const string k) { return("TAI_" + IntegerToString(InpMagic) + "_" + k); }
 double GvGet(const string k, const double def = 0) { return(GlobalVariableCheck(GvName(k)) ? GlobalVariableGet(GvName(k)) : def); }
-void   GvSet(const string k, const double v) { GlobalVariableSet(GvName(k), v); }
+// flush to disk on every change: GlobalVariables are otherwise written only at terminal exit,
+// so a crash would lose the virtual position / last processed bar (found in the restart test 2026-12-28)
+void   GvSet(const string k, const double v) { GlobalVariableSet(GvName(k), v); if(!g_tester) GlobalVariablesFlush(); }
 void   GvAdd(const string k, const double v) { GvSet(k, GvGet(k) + v); }
 
 void Log(const string ev, const string details)
