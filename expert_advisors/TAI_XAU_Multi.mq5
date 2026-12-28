@@ -13,7 +13,7 @@
 //| NOT validated by the acceptance criteria. Experiment only.       |
 //+------------------------------------------------------------------+
 #property strict
-#property version "0.31"
+#property version "0.40"
 #include <Trade\Trade.mqh>
 
 input int    InpOnly         = 0;     // tester: 1..5 = run only this setup, 0 = use switches
@@ -43,7 +43,9 @@ input long   InpMagic        = 2026200;
 
 CTrade   g_tr;
 int      hA5, hA15, hE50, hE200;
+int      g_h150, g_h1200, g_m550, g_m5200;   // chart analysis only
 datetime g_last5 = 0, g_last15 = 0;
+string   g_ev = "";
 bool     g_tester;
 string   g_log = "TAI_scalp_journal.csv";
 string   g_names[6] = {"", "SWEEP", "LONDON", "NY", "CRT", "PDHL"};
@@ -51,6 +53,12 @@ string   g_names[6] = {"", "SWEEP", "LONDON", "NY", "CRT", "PDHL"};
 void J(const string ev, const string s)
   {
    if(g_tester) return;
+   if(StringFind(ev, "SKIP") == 0 || ev == "ENTRY_FAILED")
+     {
+      string why = ev == "SKIP_BIAS" ? "trendga qarshi, kirmadi" : ev == "SKIP_NEWS" ? "yangilik, kirmadi" : ev == "SKIP_2LOSS" ? "2 zarardan keyin o'chiq" :
+                   ev == "SKIP_RR" ? "foyda/risk kichik, kirmadi" : ev == "SKIP_RISK" ? "risk katta, kirmadi" : "broker rad etdi";
+      g_ev = TimeToString(TimeGMT() + 5 * 3600, TIME_MINUTES) + " " + StringSubstr(s, 0, StringFind(s + " ", " ")) + ": " + why;
+     }
    int h = FileOpen(g_log, FILE_READ | FILE_WRITE | FILE_ANSI | FILE_TXT | FILE_COMMON | FILE_SHARE_READ);
    if(h == INVALID_HANDLE) return;
    FileSeek(h, 0, SEEK_END);
@@ -74,18 +82,25 @@ int OnInit()
      {
       ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, true);
       ChartSetInteger(0, CHART_SHOW_TRADE_LEVELS, true);
-      ChartSetInteger(0, CHART_AUTOSCROLL, true);
-      ChartSetInteger(0, CHART_SHIFT, true);
-      J("INIT", StringFormat("MULTI v0.31 sweep=%d london=%d ny=%d crt=%d pdhl=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
+      g_h150  = iMA(_Symbol, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE); g_h1200 = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
+      g_m550  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); g_m5200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
+      Comment(""); ObjectsDeleteAll(0, "TAI_"); Style();
+      J("INIT", StringFormat("MULTI v0.40 sweep=%d london=%d ny=%d crt=%d pdhl=%d bias=%d lot=%.2f-%.2f risk=%.0f take=%.0f be=%d maxTrades=%d dailyLoss=%.1f%%",
         InpUseSweep, InpUseLondon, InpUseNY, InpUseCRT, InpUsePDHL, InpBias, InpMinLot, InpMaxLot, InpRiskUsd, InpTakeUsd, InpBreakeven, InpMaxTrades, InpDailyLossPct));
-      EventSetTimer(5);
+      EventSetTimer(2);
       Panel();
      }
    return(INIT_SUCCEEDED);
   }
 
-void OnDeinit(const int reason) { if(!g_tester) { EventKillTimer(); Comment(""); } }
-void OnTimer() { Panel(); }
+void OnDeinit(const int reason) { if(!g_tester) { EventKillTimer(); ObjectsDeleteAll(0, "TAIV_"); ObjectsDeleteAll(0, "TAIP_"); ObjectsDeleteAll(0, "TAIT_"); } }
+void OnTimer()
+  {
+   static datetime drawn = 0; static int tries = 0;
+   datetime b = iTime(_Symbol, PERIOD_M5, 0);
+   if(b != drawn || tries < 5) { DrawAnalysis(); if(b != drawn) tries = 0; else tries++; drawn = b; }   // a few redraws while history loads
+   Panel();
+  }
 
 bool On(const int s)
   {
@@ -148,33 +163,333 @@ bool NewsNear()
    return(false);
   }
 
-void Line(const string name, const double price, const color c, const string text)
+//==================== LIVE ANALYSIS ON THE CHART (never used for trading decisions) ====================
+#define VK 3
+struct Piv { int i; double p; int t; string l; };
+struct Plan { string name; int dir; double level; string note; };
+
+void VObj(const string n, const color c, const bool back)
   {
-   if(price <= 0) return;
-   if(ObjectFind(0, name) < 0) ObjectCreate(0, name, OBJ_HLINE, 0, 0, price);
-   ObjectSetDouble(0, name, OBJPROP_PRICE, price);
-   ObjectSetInteger(0, name, OBJPROP_COLOR, c);
-   ObjectSetInteger(0, name, OBJPROP_STYLE, STYLE_DASH);
-   ObjectSetString(0, name, OBJPROP_TEXT, text);
+   ObjectSetInteger(0, n, OBJPROP_COLOR, c); ObjectSetInteger(0, n, OBJPROP_BACK, back);
+   ObjectSetInteger(0, n, OBJPROP_SELECTABLE, false); ObjectSetInteger(0, n, OBJPROP_HIDDEN, true);
+  }
+void VRect(const string n, datetime t1, double p1, datetime t2, double p2, color c)
+  { ObjectCreate(0, n, OBJ_RECTANGLE, 0, t1, p1, t2, p2); ObjectSetInteger(0, n, OBJPROP_FILL, true); VObj(n, c, true); }
+void VSeg(const string n, datetime t1, double p1, datetime t2, double p2, color c, int style = STYLE_SOLID, int w = 1, bool ray = false, int type = OBJ_TREND)
+  {
+   ObjectCreate(0, n, (ENUM_OBJECT)type, 0, t1, p1, t2, p2); VObj(n, c, false);
+   ObjectSetInteger(0, n, OBJPROP_STYLE, style); ObjectSetInteger(0, n, OBJPROP_WIDTH, w);
+   if(type == OBJ_TREND) ObjectSetInteger(0, n, OBJPROP_RAY_RIGHT, ray);
+  }
+void VTxt(const string n, datetime t, double p, const string s, color c, int size = 8, int anchor = ANCHOR_LEFT)
+  {
+   ObjectCreate(0, n, OBJ_TEXT, 0, t, p); ObjectSetString(0, n, OBJPROP_TEXT, s); ObjectSetString(0, n, OBJPROP_FONT, "Segoe UI Semibold");
+   ObjectSetInteger(0, n, OBJPROP_FONTSIZE, size); ObjectSetInteger(0, n, OBJPROP_ANCHOR, anchor); VObj(n, c, false);
+  }
+
+int Pivots(const MqlRates &r[], const int n, Piv &pv[])
+  {
+   int m = 0; ArrayResize(pv, 0, 64);
+   for(int i = VK; i < n - VK; i++)
+      for(int t = 1; t >= -1; t -= 2)
+        {
+         double p = t > 0 ? r[i].high : r[i].low; bool ok = true;
+         for(int k = 1; k <= VK && ok; k++)
+            ok = t > 0 ? (p > r[i - k].high && p >= r[i + k].high) : (p < r[i - k].low && p <= r[i + k].low);
+         if(!ok) continue;
+         if(m > 0 && pv[m - 1].t == t) { if((p - pv[m - 1].p) * t > 0) { pv[m - 1].i = i; pv[m - 1].p = p; } continue; }
+         ArrayResize(pv, m + 1, 64); pv[m].i = i; pv[m].p = p; pv[m].t = t; pv[m].l = ""; m++;
+        }
+   for(int j = 2; j < m; j++) pv[j].l = pv[j].t > 0 ? (pv[j].p > pv[j - 2].p ? "HH" : "LH") : (pv[j].p > pv[j - 2].p ? "HL" : "LL");
+   return(m);
+  }
+
+string TrendWord(const int h50, const int h200, const ENUM_TIMEFRAMES tf)
+  {
+   double a = Buf(h50, 1), b = Buf(h200, 1), c = iClose(_Symbol, tf, 1);
+   if(a <= 0 || b <= 0) return("?");
+   return(a > b && c > a ? "YUQORI" : a < b && c < a ? "PAST" : "aralash");
+  }
+
+string LocalTime(const datetime server) { return(TimeToString(server - TimeTradeServer() + TimeGMT() + 5 * 3600 + 30, TIME_MINUTES)); }
+
+// 0 not started, 1 measuring, 2 waiting for a break, 3 broke up, 4 broke down, 5 retest already happened, 6 over
+int OrbState(const int hour, const int minute, double &hi, double &lo, datetime &open)
+  {
+   open = TimeCurrent() - TimeCurrent() % 86400 + hour * 3600 + minute * 60;
+   if(TimeCurrent() < open) return(0);
+   if(TimeCurrent() < open + 900) return(1);
+   if(TimeCurrent() > open + 3 * 3600 + 300) return(6);
+   MqlRates r[]; ArraySetAsSeries(r, false);
+   int n = CopyRates(_Symbol, PERIOD_M5, open, iTime(_Symbol, PERIOD_M5, 1), r);
+   if(n < 3 || r[0].time != open) return(6);
+   hi = MathMax(r[0].high, MathMax(r[1].high, r[2].high)); lo = MathMin(r[0].low, MathMin(r[1].low, r[2].low));
+   double atr = Buf(hA5, 1); int brk = 0;
+   for(int i = 3; i < n; i++)
+     {
+      if(brk > 0 && r[i].low <= hi + 0.1 * atr && r[i].close > hi) return(5);
+      if(brk < 0 && r[i].high >= lo - 0.1 * atr && r[i].close < lo) return(5);
+      brk = r[i].close > hi ? 1 : r[i].close < lo ? -1 : 0;
+     }
+   return(brk > 0 ? 3 : brk < 0 ? 4 : 2);
+  }
+
+void AddPlan(Plan &p[], const string name, const int dir, const double level, const string note)
+  { int m = ArraySize(p); ArrayResize(p, m + 1); p[m].name = name; p[m].dir = dir; p[m].level = level; p[m].note = note; }
+
+// the prices the robot's own rules are waiting for right now
+void Plans(Plan &p[])
+  {
+   ArrayResize(p, 0);
+   int bias = Bias();
+   MqlRates r[]; ArraySetAsSeries(r, true);
+   if(InpUseSweep && bias != 0 && CopyRates(_Symbol, PERIOD_M5, 1, 6, r) == 6)
+     {
+      double hh = r[0].high, ll = r[0].low;
+      for(int i = 1; i < 6; i++) { hh = MathMax(hh, r[i].high); ll = MathMin(ll, r[i].low); }
+      AddPlan(p, "SWEEP", bias, bias < 0 ? hh : ll, "M5");
+     }
+   if(InpUseCRT && CopyRates(_Symbol, PERIOD_M15, 1, 1, r) == 1 && r[0].high - r[0].low >= Buf(hA15, 1))
+     { AddPlan(p, "CRT", -1, r[0].high, "M15"); AddPlan(p, "CRT", 1, r[0].low, "M15"); }
+   if(InpUsePDHL) { AddPlan(p, "KECHAGI CHO'QQI", -1, iHigh(_Symbol, PERIOD_D1, 1), "M15"); AddPlan(p, "KECHAGI TUB", 1, iLow(_Symbol, PERIOD_D1, 1), "M15"); }
+   for(int k = 0; k < 2; k++)
+     {
+      if(k == 0 ? !InpUseLondon : !InpUseNY) continue;
+      double hi = 0, lo = 0; datetime o; int st = OrbState(k == 0 ? 10 : 16, k == 0 ? 0 : 30, hi, lo, o);
+      if(st == 3) AddPlan(p, k == 0 ? "LONDON" : "NY", 1, hi, "retest");
+      if(st == 4) AddPlan(p, k == 0 ? "LONDON" : "NY", -1, lo, "retest");
+     }
+  }
+
+void DrawAnalysis()
+  {
+   if(g_tester) return;
+   ObjectsDeleteAll(0, "TAIV_");
+   MqlRates r[]; ArraySetAsSeries(r, false);
+   int n = CopyRates(_Symbol, PERIOD_M5, 1, 200, r);
+   if(n < 50) return;
+   double atr = Buf(hA5, 1); if(atr <= 0) return;
+   datetime now = iTime(_Symbol, PERIOD_M5, 0), right = now + 300 * 14;
+   double px = r[n - 1].close;
+   color cUp = C'70,200,150', cDn = C'240,110,90', cTxt = C'190,190,190', cGold = C'255,170,70';
+
+   // swing structure
+   Piv pv[]; int m = Pivots(r, n, pv);
+   for(int j = MathMax(2, m - 14); j < m; j++)
+      VTxt("TAIV_p" + IntegerToString(j), r[pv[j].i].time, pv[j].p + pv[j].t * 0.25 * atr, pv[j].l, pv[j].t > 0 ? cDn : cUp, 8, pv[j].t > 0 ? ANCHOR_LOWER : ANCHOR_UPPER);
+
+   // BOS / CHoCH and the order block behind the last breaks
+   int bA[], bB[], bD[]; double bP[]; string bL[]; int nb = 0, trend = 0, iH = -1, iL = -1, q = 0;
+   for(int i = 0; i < n; i++)
+     {
+      while(q < m && pv[q].i + VK <= i) { if(pv[q].t > 0) iH = q; else iL = q; q++; }
+      int d = 0, w = -1;
+      if(iH >= 0 && r[i].close > pv[iH].p) { d = 1; w = iH; iH = -1; }
+      else if(iL >= 0 && r[i].close < pv[iL].p) { d = -1; w = iL; iL = -1; }
+      if(d == 0) continue;
+      ArrayResize(bA, nb + 1, 32); ArrayResize(bB, nb + 1, 32); ArrayResize(bD, nb + 1, 32); ArrayResize(bP, nb + 1, 32); ArrayResize(bL, nb + 1, 32);
+      bA[nb] = pv[w].i; bB[nb] = i; bD[nb] = d; bP[nb] = pv[w].p; bL[nb] = (trend != 0 && trend != d) ? "CHoCH" : "BOS"; nb++;
+      trend = d;
+     }
+   for(int b = MathMax(0, nb - 5); b < nb; b++)
+     {
+      string id = IntegerToString(b); color c = bD[b] > 0 ? cUp : cDn;
+      VSeg("TAIV_b" + id, r[bA[b]].time, bP[b], r[bB[b]].time, bP[b], c, STYLE_DOT);
+      VTxt("TAIV_bt" + id, r[(bA[b] + bB[b]) / 2].time, bP[b], bL[b], c, 8, bD[b] > 0 ? ANCHOR_LOWER : ANCHOR_UPPER);
+      if(b < nb - 3) continue;
+      int ob = -1;
+      for(int i = bA[b]; i < bB[b]; i++)
+         if((r[i].close - r[i].open) * bD[b] < 0 && (ob < 0 || (bD[b] > 0 ? r[i].low < r[ob].low : r[i].high > r[ob].high))) ob = i;
+      if(ob < 0) continue;
+      bool dead = false;
+      for(int i = bB[b]; i < n && !dead; i++) dead = bD[b] > 0 ? r[i].close < r[ob].low : r[i].close > r[ob].high;
+      if(dead) continue;
+      VRect("TAIV_ob" + id, r[ob].time, r[ob].high, now, r[ob].low, bD[b] > 0 ? C'18,52,42' : C'66,30,26');
+      VTxt("TAIV_obt" + id, r[ob].time, bD[b] > 0 ? r[ob].low : r[ob].high, bD[b] > 0 ? "Demand OB" : "Supply OB", c, 7, bD[b] > 0 ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
+     }
+
+   // unfilled fair value gaps
+   int nf = 0;
+   for(int i = n - 1; i >= n - 100 && i >= 2 && nf < 3; i--)
+     {
+      double a = 0, z = 0; int d = 0;
+      if(r[i].low - r[i - 2].high >= 0.5 * atr) { d = 1; a = r[i].low; z = r[i - 2].high; }
+      if(r[i - 2].low - r[i].high >= 0.5 * atr) { d = -1; a = r[i - 2].low; z = r[i].high; }
+      if(d == 0) continue;
+      bool filled = false;
+      for(int k = i + 1; k < n && !filled; k++) filled = d > 0 ? r[k].low <= z : r[k].high >= a;
+      if(filled) continue;
+      VRect("TAIV_f" + IntegerToString(nf), r[i - 1].time, a, now, z, d > 0 ? C'22,40,62' : C'58,34,58');
+      VTxt("TAIV_ft" + IntegerToString(nf), r[i - 1].time, (a + z) / 2, "FVG", cTxt, 7); nf++;
+     }
+
+   // trend lines through the last two swing highs and lows
+   for(int t = 1; t >= -1; t -= 2)
+     {
+      int a = -1, b = -1;
+      for(int j = m - 1; j >= 0 && a < 0; j--) if(pv[j].t == t) { if(b < 0) b = j; else a = j; }
+      if(a >= 0) VSeg("TAIV_t" + IntegerToString(t), r[pv[a].i].time, pv[a].p, r[pv[b].i].time, pv[b].p, C'130,130,130', STYLE_SOLID, 1, true);
+     }
+
+   // liquidity beyond the extreme swings
+   double top = 0, bot = 0; int it = 0, ib = 0;
+   for(int j = 0; j < m; j++)
+     { if(pv[j].t > 0 && (top == 0 || pv[j].p > top)) { top = pv[j].p; it = pv[j].i; } if(pv[j].t < 0 && (bot == 0 || pv[j].p < bot)) { bot = pv[j].p; ib = pv[j].i; } }
+   if(top > px) { VSeg("TAIV_bsl", r[it].time, top, right, top, cTxt, STYLE_DASH); VTxt("TAIV_bslt", r[it].time, top, "BSL (likvidlik)", cTxt, 8, ANCHOR_LEFT_LOWER); }
+   if(bot > 0 && bot < px) { VSeg("TAIV_ssl", r[ib].time, bot, right, bot, cTxt, STYLE_DASH); VTxt("TAIV_sslt", r[ib].time, bot, "SSL (likvidlik)", cTxt, 8, ANCHOR_LEFT_UPPER); }
+
+   // volume profile of the day (tick volume)
+   datetime d0 = now - now % 86400; int s0 = n; while(s0 > 0 && r[s0 - 1].time >= d0) s0--;
+   if(n - s0 > 12)
+     {
+      double hi = r[s0].high, lo = r[s0].low, v[60], tot = 0; ArrayInitialize(v, 0);
+      for(int i = s0; i < n; i++) { hi = MathMax(hi, r[i].high); lo = MathMin(lo, r[i].low); }
+      double st = (hi - lo) / 60.0;
+      if(st > 0)
+        {
+         for(int i = s0; i < n; i++)
+           {
+            int a = (int)MathMin(59, (r[i].low - lo) / st), z = (int)MathMin(59, (r[i].high - lo) / st);
+            for(int k = a; k <= z; k++) v[k] += (double)r[i].tick_volume / (z - a + 1);
+            tot += (double)r[i].tick_volume;
+           }
+         int pc = ArrayMaximum(v), a = pc, z = pc; double acc = v[pc];
+         while(acc < 0.7 * tot && (a > 0 || z < 59))
+           { double dn = a > 0 ? v[a - 1] : -1, up = z < 59 ? v[z + 1] : -1; if(up >= dn) { z++; acc += v[z]; } else { a--; acc += v[a]; } }
+         double lv[3]; lv[0] = lo + (z + 1) * st; lv[1] = lo + (pc + 0.5) * st; lv[2] = lo + a * st;
+         string nm[3] = {"VAH", "POC", "VAL"};
+         for(int k = 0; k < 3; k++)
+           {
+            VSeg("TAIV_v" + nm[k], r[s0].time, lv[k], right, lv[k], k == 1 ? C'200,150,60' : C'110,95,70', k == 1 ? STYLE_SOLID : STYLE_DOT);
+            VTxt("TAIV_vt" + nm[k], right, lv[k], nm[k], cGold, 8);
+           }
+        }
+     }
+
+   // session range boxes
+   for(int k = 0; k < 2; k++)
+     {
+      double hi = 0, lo = 0; datetime o; int st = OrbState(k == 0 ? 10 : 16, k == 0 ? 0 : 30, hi, lo, o);
+      if(st < 2 || st > 5) continue;
+      VRect("TAIV_o" + IntegerToString(k), o, hi, now, lo, C'48,44,20');
+      VTxt("TAIV_ot" + IntegerToString(k), o, hi, k == 0 ? "LONDON 15 daq" : "NY 15 daq", cGold, 8, ANCHOR_LEFT_LOWER);
+     }
+
+   // nearest price the robot waits for on each side
+   Plan pl[]; Plans(pl); ulong tk;
+   if(!OwnPosition(tk))
+      for(int d = -1; d <= 1; d += 2)
+        {
+         int best = -1;
+         for(int i = 0; i < ArraySize(pl); i++)
+            if(pl[i].dir == d && MathAbs(pl[i].level - px) < 12 * atr && (best < 0 || MathAbs(pl[i].level - px) < MathAbs(pl[best].level - px))) best = i;
+         if(best < 0) continue;
+         string id = IntegerToString(d); double lv = pl[best].level; color c = d > 0 ? cUp : cDn;
+         VRect("TAIV_z" + id, now, lv, right, lv - d * 0.6 * atr, d > 0 ? C'20,80,60' : C'105,38,32');
+         VTxt("TAIV_zt" + id, now + 300, lv - d * 0.3 * atr, StringFormat("%s kutish: %.2f (%s)", d > 0 ? "BUY" : "SELL", lv, pl[best].name), clrWhite, 9);
+         VSeg("TAIV_za" + id, now + 300 * 8, lv, now + 300 * 11, lv + d * 2.0 * atr, c, STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
+        }
+  }
+
+// the open trade: red loss box, green profit box, live result
+void DrawTrade()
+  {
+   if(g_tester) return;
+   ulong t;
+   if(!OwnPosition(t) || !PositionSelectByTicket(t)) { ObjectsDeleteAll(0, "TAIT_"); return; }
+   ObjectsDeleteAll(0, "TAIT_");
+   bool buy = PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY; int d = buy ? 1 : -1, s = (int)(PositionGetInteger(POSITION_MAGIC) - InpMagic);
+   double o = PositionGetDouble(POSITION_PRICE_OPEN), sl = PositionGetDouble(POSITION_SL), tp = PositionGetDouble(POSITION_TP), lot = PositionGetDouble(POSITION_VOLUME);
+   double take = Small(s) ? InpTakeUsd * InpSmallRisk / InpRiskUsd : InpTakeUsd, goal = tp;
+   if(InpTakeUsd > 0 && lot > 0) { double g = o + d * take / (lot * SymbolInfoDouble(_Symbol, SYMBOL_TRADE_CONTRACT_SIZE)); if((tp - g) * d > 0) goal = g; }
+   datetime a = (datetime)PositionGetInteger(POSITION_TIME), z = iTime(_Symbol, PERIOD_M5, 0) + 300 * 14;
+   if((o - sl) * d > 0) VRect("TAIT_l", a, o, z, sl, C'95,32,32');
+   VRect("TAIT_p", a, o, z, goal, C'18,80,58');
+   VSeg("TAIT_e", a, o, z, o, clrWhite, STYLE_SOLID, 1);
+   VSeg("TAIT_a", a, o, z - 600, goal, C'255,170,70', STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
+   VTxt("TAIT_te", a, o, StringFormat(" %s %.2f lot @ %.2f  (%s)", buy ? "BUY" : "SELL", lot, o, g_names[s]), clrWhite, 9, buy ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
+   VTxt("TAIT_ts", a, sl, StringFormat(" SL %.2f", sl), C'255,130,120', 9, buy ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
+   VTxt("TAIT_tg", a, goal, StringFormat(" Foydani olish %.2f", goal), C'120,230,180', 9, buy ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER);
+   double pr = PositionGetDouble(POSITION_PROFIT);
+   VTxt("TAIT_r", z, o, StringFormat("%+.2f $", pr), pr >= 0 ? C'120,230,180' : C'255,130,120', 14);
+  }
+
+void PLine(const int row, const string s, const color c, const int size = 9)
+  {
+   string n = "TAIP_" + IntegerToString(row);
+   if(ObjectFind(0, n) < 0)
+     {
+      ObjectCreate(0, n, OBJ_LABEL, 0, 0, 0); ObjectSetInteger(0, n, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, n, OBJPROP_XDISTANCE, 16); ObjectSetInteger(0, n, OBJPROP_YDISTANCE, 26 + row * 17);
+      ObjectSetString(0, n, OBJPROP_FONT, "Segoe UI"); VObj(n, c, false);
+     }
+   ObjectSetInteger(0, n, OBJPROP_FONTSIZE, size); ObjectSetInteger(0, n, OBJPROP_COLOR, c); ObjectSetString(0, n, OBJPROP_TEXT, s == "" ? " " : s);
   }
 
 void Panel()
   {
    if(g_tester) return;
+   if(ObjectFind(0, "TAIP_bg") < 0)
+     {
+      ObjectCreate(0, "TAIP_bg", OBJ_RECTANGLE_LABEL, 0, 0, 0);
+      ObjectSetInteger(0, "TAIP_bg", OBJPROP_XDISTANCE, 8); ObjectSetInteger(0, "TAIP_bg", OBJPROP_YDISTANCE, 20);
+      ObjectSetInteger(0, "TAIP_bg", OBJPROP_XSIZE, 415); ObjectSetInteger(0, "TAIP_bg", OBJPROP_YSIZE, 260);
+      ObjectSetInteger(0, "TAIP_bg", OBJPROP_BGCOLOR, C'24,20,18'); ObjectSetInteger(0, "TAIP_bg", OBJPROP_BORDER_TYPE, BORDER_FLAT);
+      VObj("TAIP_bg", C'120,75,35', false);
+     }
    int n, w, l[]; double pnl; Today(n, pnl, w, l);
    int ls = 0; for(int i = 0; i < 6; i++) ls += l[i];
-   ulong t; string pos = "ochiq savdo yo'q";
-   if(OwnPosition(t) && PositionSelectByTicket(t))
-      pos = StringFormat("%s %.2f lot @ %.2f  SL %.2f  TP %.2f  foyda %+.2f $", PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY ? "BUY" : "SELL",
-                         PositionGetDouble(POSITION_VOLUME), PositionGetDouble(POSITION_PRICE_OPEN), PositionGetDouble(POSITION_SL),
-                         PositionGetDouble(POSITION_TP), PositionGetDouble(POSITION_PROFIT));
-   Line("TAI_PDH", iHigh(_Symbol, PERIOD_D1, 1), clrOrange, "Kechagi cho'qqi");
-   Line("TAI_PDL", iLow(_Symbol, PERIOD_D1, 1), clrDeepSkyBlue, "Kechagi tub");
-   int b = Bias();
-   Comment(StringFormat("TAI XAU ROBOT v0.31  (DEMO)\nBalans %.2f $   Equity %.2f $\nBugun: %d savdo, %d yutuq, %d zarar, natija %+.2f $\nTrend M15: %s   Yangilik pauzasi: %s\nHozir: %s",
-           AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY), n, w, ls, pnl,
-           b > 0 ? "YUQORIGA" : b < 0 ? "PASTGA" : "aniq emas", NewsNear() ? "HA" : "yo'q", pos));
+   color g = C'205,205,205', gold = C'255,170,70', gr = C'120,230,180', rd = C'255,130,120'; int row = 0;
+   PLine(row++, StringFormat("TAI XAU ROBOT v0.4  DEMO   %s Toshkent", LocalTime(TimeTradeServer())), gold, 10);
+   PLine(row++, StringFormat("Balans %.2f $    Equity %.2f $", AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY)), g);
+   PLine(row++, StringFormat("Bugun: %d savdo, %d yutuq, %d zarar, natija %+.2f $", n, w, ls, pnl), pnl >= 0 ? gr : rd);
+   PLine(row++, StringFormat("Trend:  H1 %s   M15 %s   M5 %s", TrendWord(g_h150, g_h1200, PERIOD_H1), TrendWord(hE50, hE200, PERIOD_M15), TrendWord(g_m550, g_m5200, PERIOD_M5)), g);
+   ulong t; MqlDateTime dt; TimeToStruct(TimeCurrent(), dt);
+   string st = "bozorni kuzatyapti"; color sc = gr;
+   if(!TerminalInfoInteger(TERMINAL_CONNECTED)) { st = "INTERNET / BROKER ALOQASI YO'Q"; sc = rd; }
+   else if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) || !MQLInfoInteger(MQL_TRADE_ALLOWED)) { st = "ALGOTREYDING O'CHIQ, savdo ocha olmaydi"; sc = rd; }
+   else if(OwnPosition(t) && PositionSelectByTicket(t)) { st = StringFormat("SAVDO OCHIQ, hozir %+.2f $", PositionGetDouble(POSITION_PROFIT)); sc = gold; }
+   else if(dt.hour < InpStartHour || dt.hour >= InpEndHour) { st = "ish vaqti tugagan, yangi savdo ochmaydi"; sc = g; }
+   else if(n >= InpMaxTrades || pnl <= -InpDailyLossPct / 100.0 * AccountInfoDouble(ACCOUNT_BALANCE)) { st = "kunlik chegara, bugun yangi savdo yo'q"; sc = rd; }
+   else if(NewsNear()) { st = "muhim USD yangilik, pauza"; sc = gold; }
+   PLine(row++, "Holat: " + st, sc);
+   PLine(row++, "ROBOT NIMANI KUTYAPTI:", gold);
+   Plan p[]; Plans(p); double hi0 = iHigh(_Symbol, PERIOD_M5, 0), lo0 = iLow(_Symbol, PERIOD_M5, 0), hiq = iHigh(_Symbol, PERIOD_M15, 0), loq = iLow(_Symbol, PERIOD_M15, 0);
+   for(int i = 0; i < ArraySize(p) && row < 13; i++)
+     {
+      bool q = p[i].note == "M15"; string s;
+      if(p[i].note == "retest") s = StringFormat("%s %s: %.2f ga qaytib ushlab qolsa", p[i].name, p[i].dir > 0 ? "BUY" : "SELL", p[i].level);
+      else
+        {
+         bool hit = p[i].dir < 0 ? (q ? hiq : hi0) > p[i].level : (q ? loq : lo0) < p[i].level;
+         s = hit ? StringFormat("%s %s: %.2f sindi, %s sham qaytib yopilsa kiradi", p[i].name, p[i].dir > 0 ? "BUY" : "SELL", p[i].level, p[i].note)
+                 : StringFormat("%s %s: %.2f dan %s o'tib qaytsa", p[i].name, p[i].dir > 0 ? "BUY" : "SELL", p[i].level, p[i].dir > 0 ? "pastga" : "tepaga");
+        }
+      PLine(row++, s, p[i].dir > 0 ? gr : rd);
+     }
+   if(InpUseNY && row < 13)
+     {
+      double hi = 0, lo = 0; datetime o; int s = OrbState(16, 30, hi, lo, o);
+      if(s == 0) PLine(row++, "NY: " + LocalTime(o) + " da boshlanadi", g);
+      if(s == 1) PLine(row++, "NY: birinchi 15 daqiqa o'lchanyapti, " + LocalTime(o + 900) + " gacha", g);
+      if(s == 2) PLine(row++, StringFormat("NY: %.2f - %.2f dan chiqishini kutyapti", lo, hi), g);
+     }
+   while(row < 13) PLine(row++, "", g);
+   PLine(13, g_ev == "" ? "Oxirgi qaror: hali signal bo'lmadi" : "Oxirgi qaror: " + g_ev, C'160,160,160', 8);
+   DrawTrade();
+   ChartRedraw(0);
   }
+
+void Style()
+  {
+   ChartSetInteger(0, CHART_COLOR_BACKGROUND, C'14,12,12'); ChartSetInteger(0, CHART_COLOR_FOREGROUND, C'150,150,150'); ChartSetInteger(0, CHART_SHOW_GRID, false);
+   ChartSetInteger(0, CHART_SHOW_VOLUMES, CHART_VOLUME_HIDE); ChartSetInteger(0, CHART_MODE, CHART_CANDLES); ChartSetInteger(0, CHART_FOREGROUND, false);
+   ChartSetInteger(0, CHART_COLOR_CANDLE_BULL, C'235,235,235'); ChartSetInteger(0, CHART_COLOR_CHART_UP, C'235,235,235');
+   ChartSetInteger(0, CHART_COLOR_CANDLE_BEAR, C'240,120,50'); ChartSetInteger(0, CHART_COLOR_CHART_DOWN, C'240,120,50');
+   ChartSetInteger(0, CHART_SCALE, 3); ChartSetInteger(0, CHART_SHIFT, true); ChartSetDouble(0, CHART_SHIFT_SIZE, 22);
+   ChartSetInteger(0, CHART_AUTOSCROLL, true); ChartNavigate(0, CHART_END, 0);
+  }
+//==================== END OF LIVE ANALYSIS ====================
 
 void Shot(const string tag)
   {
@@ -336,5 +651,5 @@ void OnTradeTransaction(const MqlTradeTransaction &tx, const MqlTradeRequest &rq
    bool out = HistoryDealGetInteger(tx.deal, DEAL_ENTRY) == DEAL_ENTRY_OUT;
    if(out) J("EXIT", StringFormat("%s price=%.2f profit=%.2f", g_names[(int)(HistoryDealGetInteger(tx.deal, DEAL_MAGIC) - InpMagic)],
                      HistoryDealGetDouble(tx.deal, DEAL_PRICE), HistoryDealGetDouble(tx.deal, DEAL_PROFIT)));
-   Panel(); Shot(out ? "exit" : "entry");
+   DrawAnalysis(); Panel(); Shot(out ? "exit" : "entry");
   }
