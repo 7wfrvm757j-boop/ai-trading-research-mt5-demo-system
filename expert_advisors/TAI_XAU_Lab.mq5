@@ -17,9 +17,11 @@
 //| 13 enter at once in the impulse direction                        |
 //| 14 same direction after a 30-60% pullback that turns back        |
 //| 15 against the impulse once an M1 bar turns back                 |
+//| 16 M5 engulfing bar with the M5 EMA50/200 trend, stop behind the |
+//|    bar, target = InpTP * stop                                    |
 //+------------------------------------------------------------------+
 #property copyright "TRADING_AI demo research"
-#property version   "0.30"
+#property version   "0.40"
 #property strict
 #include <Trade\Trade.mqh>
 input int    InpMode      = 1;
@@ -36,7 +38,7 @@ input int    InpEndHour   = 21;
 
 input double InpImp       = 1.5;    // modes 13-15: impulse size, M5 ATR
 
-CTrade g_tr; int hA5, hA15, hE20, hE50, hE200;
+CTrade g_tr; int hA5, hA15, hE20, hE50, hE200, hF50, hF200;
 datetime g_b5 = 0, g_b1 = 0, g_out = 0; int g_day = -1, g_n = 0, g_bias = 0; double g_start = 0;
 double g_hh = 0, g_ll = 0, g_a5 = 0, g_a15 = 0, g_ema = 0, g_lim = 0; int g_limDir = 0; datetime g_limEnd = 0; bool g_ok = false;
 
@@ -47,6 +49,7 @@ int OnInit()
    if(!MQLInfoInteger(MQL_TESTER) || _Symbol != "XAUUSD") { Print("tester + XAUUSD only"); return(INIT_FAILED); }
    hA5 = iATR(_Symbol, PERIOD_M5, 14); hA15 = iATR(_Symbol, PERIOD_M15, 14); hE20 = iMA(_Symbol, PERIOD_M5, 20, 0, MODE_EMA, PRICE_CLOSE);
    hE50 = iMA(_Symbol, PERIOD_M15, 50, 0, MODE_EMA, PRICE_CLOSE); hE200 = iMA(_Symbol, PERIOD_M15, 200, 0, MODE_EMA, PRICE_CLOSE);
+   hF50 = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE); hF200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
    return(INIT_SUCCEEDED);
   }
 
@@ -170,6 +173,15 @@ void OnTick()
       g_hh = r[from].high; g_ll = r[from].low;
       for(int i = from + 1; i < from + 24; i++) { g_hh = MathMax(g_hh, r[i].high); g_ll = MathMin(g_ll, r[i].low); }
       if(InpMode >= 9 && InpMode <= 12) { if(!pos && TimeCurrent() - g_out >= InpCool * 300) Levels(); return; }
+      if(InpMode == 16)
+        {
+         if(pos) return;
+         double f50 = B(hF50, 1), f200 = B(hF200, 1), rg = r[0].high - r[0].low;
+         if(rg < 0.8 * g_a5) return;
+         if(f50 > f200 && r[0].close > f50 && r[0].close > r[0].open && r[1].close < r[1].open && r[0].close >= r[1].open && r[0].open <= r[1].close) GoSL(1, r[0].low - 0.1 * g_a5);
+         if(f50 < f200 && r[0].close < f50 && r[0].close < r[0].open && r[1].close > r[1].open && r[0].close <= r[1].open && r[0].open >= r[1].close) GoSL(-1, r[0].high + 0.1 * g_a5 + SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID));
+         return;
+        }
       if(InpMode < 13)
         {
       if(InpMode == 6 && !pos && TimeCurrent() - g_out >= InpCool * 300 && g_bias != 0)
@@ -185,6 +197,7 @@ void OnTick()
         }
         }
      }
+   if(InpMode == 16) return;
    if(InpMode >= 13)
      {
       if(new1) Impulse(g_ok && !pos && g_n < InpMaxTrades && TimeCurrent() - g_out >= InpCool * 300);
