@@ -29,3 +29,19 @@ Depozit 3000 USD, savdo riski ≤25 USD, bir vaqtda bitta pozitsiya. v0.30.
   - 30 USD da yopish: 503 savdo, +75.93 USD, PF 1.03, DD 6.2%
 - v0.31 demo'da 16:20 server (19:20 Toshkent) dan ishlayapti, 20 USD da yopish bilan (foydalanuvchi tanlovi 10-20 USD).
 - v0.41: grafikda jonli tahlil (savdo qoidalariga ta'sir qilmaydi) va bitta qoida tuzatishi: "kechagi kun" uchun bayram shamlari (10 kunlik o'rtacha diapazonning 30% idan kichik) o'tkazib yuboriladi. Haqiqiy tick, 2026-09-01...12-27: 20 USD da yopish 526 savdo, -94.83 USD, PF 0.96; 30 USD da 510 savdo, +53.41 USD, PF 1.02. Demo'da 16:37 server (19:37 Toshkent) dan.
+
+## IMPULS usuli (v0.50, setup 6) — RAD ETILDI, robotda o'chiq
+Qoida: M5 sham diapazoni ≥ X·ATR, tanasi ≥60%, so'nggi 12 bar tubi/cho'qqisidan tashqarida yopilgan, M15 EMA50/200 trend tomoni, kirish darhol. Risk 25 USD, haqiqiy tick.
+
+| X | SL (sham ulushi) | Yopish USD | 2025-12…2026-08 (savdo / USD / PF) | 2026-09…12-27 (savdo / USD / PF) |
+|---|---|---|---|---|
+| 1.2 | 0.5 | TP 2R | 544 / −527.02 / 0.91 | 194 / −830.84 / 0.67 |
+| 1.2 | 0.5 | 20 | 600 / −459.82 / 0.93 | 212 / −983.29 / 0.64 |
+| 1.2 | 1.0 | TP 2R | 472 / −918.51 / 0.82 | 189 / −316.89 / 0.84 |
+| 1.2 | 1.0 | 20 | 551 / −531.73 / 0.90 | 221 / −268.77 / 0.88 |
+| 1.8 | 0.5 | TP 2R | 333 / −361.88 / 0.90 | 121 / −390.22 / 0.74 |
+| 1.8 | 0.5 | 20 | 357 / −235.95 / 0.94 | 130 / −352.35 / 0.76 |
+| 1.8 | 1.0 | TP 2R | 289 / −136.75 / 0.95 | 107 / −92.92 / 0.92 |
+| 1.8 | 1.0 | 20 | 314 / −215.04 / 0.93 | 119 / +51.98 / 1.05 |
+
+16 sinovdan 15 tasi zararli; hech bir sozlama ikkala davrda foydali emas.
