@@ -10,7 +10,7 @@ export const SPLIT = { TRAIN: [U(2023, 6), U(2025, 3)], VALID: [U(2025, 3), U(20
 export function loadM1(files) {
   const rows = []; for (const f of files) { if (!fs.existsSync(f)) continue; const s = fs.readFileSync(f, 'latin1'); let a = 0; while (a < s.length) { let b = s.indexOf('\n', a); if (b < 0) b = s.length; if (b - a > 20) rows.push(s.slice(a, b)); a = b + 1; } }
   const m = makeBars(rows.length); m.ah = new Float64Array(rows.length); m.al = new Float64Array(rows.length); let n = 0, last = 0; m.wide = 0; m.wideDay = 0;
-  for (const r of rows) { const v = r.split(',').map(Number); if (!(v[0] > last)) continue; if (v[8] > 5) { m.wide++; if (v[0] % 86400 >= 10800 && v[7] > 3) m.wideDay++; else continue; } last = v[0]; m.t[n] = v[0]; m.o[n] = v[1]; m.h[n] = v[2]; m.l[n] = v[3]; m.c[n] = v[4]; m.ah[n] = v[5]; m.al[n] = v[6]; m.v[n] = v[7]; m.sp[n] = v[8]; n++; }
+  for (const r of rows) { const v = r.split(',').map(Number); if (!(v[0] > last)) continue; if (v[8] > 5) { m.wide++; if (v[7] > 3 || v[0] % 86400 < 7200) m.wideDay++; else continue; } last = v[0]; m.t[n] = v[0]; m.o[n] = v[1]; m.h[n] = v[2]; m.l[n] = v[3]; m.c[n] = v[4]; m.ah[n] = v[5]; m.al[n] = v[6]; m.v[n] = v[7]; m.sp[n] = v[8]; n++; }
   m.n = n; for (const k of ['t', 'o', 'h', 'l', 'c', 'v', 'sp', 'ah', 'al']) m[k] = m[k].subarray(0, n); return m;
 }
 export function context(m1) {
@@ -23,7 +23,7 @@ const inR = (tr, [a, b]) => tr.filter(x => x.t >= a && x.t < b), rnd = o => JSON
 
 if (import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) {
   const m1 = loadM1([path.join(dir, 'm1_hist.csv'), path.join(dir, 'm1_real.csv')]), { ctx, map } = context(m1), day = x => new Date(x * 1000).toISOString().slice(0, 10);
-  console.log(`minutes ${m1.n} from ${day(m1.t[0])} to ${day(m1.t[m1.n - 1])}, loaded in ${Date.now() - t0} ms, minutes with spread over 5$: ${m1.wide} (kept in trading hours: ${m1.wideDay})`);
+  console.log(`minutes ${m1.n} from ${day(m1.t[0])} to ${day(m1.t[m1.n - 1])}, loaded in ${Date.now() - t0} ms, minutes with spread over 5$: ${m1.wide} (kept: ${m1.wideDay})`);
   const res = [], step = 3 * 30.44 * 86400;
   for (const S of STRATEGIES) {
     const all = S.grid.map(p => ({ p, tr: backtest(ctx, m1, map, S, p) }));
