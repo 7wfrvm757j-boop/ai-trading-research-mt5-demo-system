@@ -12,9 +12,14 @@
 //| 10 M15 false break of the London range (10:00-16:30)             |
 //| 11 M15 false break of the 24h high/low                           |
 //| 12 15-min opening range retest at 03,09,10,15:30,16:30 server    |
+//| Modes 13-15: InpSL and InpTP are USD of price. Impulse = 5 M1    |
+//| bars moving InpImp * M5 ATR, checked once a minute.              |
+//| 13 enter at once in the impulse direction                        |
+//| 14 same direction after a 30-60% pullback that turns back        |
+//| 15 against the impulse once an M1 bar turns back                 |
 //+------------------------------------------------------------------+
 #property copyright "TRADING_AI demo research"
-#property version   "0.20"
+#property version   "0.30"
 #property strict
 #include <Trade\Trade.mqh>
 input int    InpMode      = 1;
@@ -28,6 +33,8 @@ input int    InpCool      = 3;      // M5 bars between trades
 input int    InpMaxBars   = 24;     // time exit, M5 bars
 input int    InpStartHour = 3;
 input int    InpEndHour   = 21;
+
+input double InpImp       = 1.5;    // modes 13-15: impulse size, M5 ATR
 
 CTrade g_tr; int hA5, hA15, hE20, hE50, hE200;
 datetime g_b5 = 0, g_b1 = 0, g_out = 0; int g_day = -1, g_n = 0, g_bias = 0; double g_start = 0;
@@ -105,6 +112,40 @@ void Levels()                                    // modes 9..12, once per new M5
    else if(b[0].low < lo && b[0].close > lo && b[0].open > lo) GoSL(1, b[0].low - 0.1 * g_a15);
   }
 
+// state of the latest impulse: direction, start, extreme, expiry
+int g_impDir = 0; double g_impA = 0, g_impB = 0; datetime g_impEnd = 0;
+void GoUsd(const int d)
+  {
+   double a = SymbolInfoDouble(_Symbol, SYMBOL_ASK), b = SymbolInfoDouble(_Symbol, SYMBOL_BID), e = d > 0 ? a : b;
+   double lot = MathMin(InpMaxLot, MathFloor(InpRiskUsd / ((InpSL + a - b) * 100.0) * 100.0 + 1e-9) / 100.0);
+   if(lot < 0.01 || a - b > 0.40) return;
+   double sl = NormalizeDouble(e - d * InpSL, 2), tp = NormalizeDouble(e + d * InpTP, 2);
+   if(d > 0 ? g_tr.Buy(lot, _Symbol, 0, sl, tp) : g_tr.Sell(lot, _Symbol, 0, sl, tp)) { g_n++; g_impDir = 0; }
+  }
+
+void Impulse(const bool can)                     // once per new M1 bar
+  {
+   MqlRates m[]; ArraySetAsSeries(m, true);
+   if(CopyRates(_Symbol, PERIOD_M1, 1, 6, m) != 6 || g_a5 <= 0) return;
+   if(g_impDir != 0 && TimeCurrent() > g_impEnd) g_impDir = 0;
+   double mv = m[0].close - m[4].open; bool fresh = false;
+   if(MathAbs(mv) >= InpImp * g_a5)
+     {
+      int d = mv > 0 ? 1 : -1;
+      if(d != g_impDir) { g_impA = m[4].open; g_impB = m[0].close; fresh = true; }
+      g_impDir = d; g_impEnd = TimeCurrent() + 1200;
+     }
+   if(g_impDir == 0) return;
+   for(int i = 0; i < 5; i++) g_impB = g_impDir > 0 ? MathMax(g_impB, m[i].high) : MathMin(g_impB, m[i].low);
+   if(!can) return;
+   double len = MathAbs(g_impB - g_impA), back = MathAbs(g_impB - m[0].close); int d = g_impDir;
+   bool with = (m[0].close - m[0].open) * d > 0;
+   if(len <= 0) return;
+   if(InpMode == 13 && fresh) GoUsd(d);
+   if(InpMode == 14 && !fresh && with && back >= 0.3 * len && back <= 0.6 * len) GoUsd(d);
+   if(InpMode == 15 && !fresh && !with && back <= 0.4 * len && (d > 0 ? m[0].close < m[1].low : m[0].close > m[1].high)) GoUsd(-d);
+  }
+
 void OnTick()
   {
    datetime b1 = iTime(_Symbol, PERIOD_M1, 0); bool new1 = b1 != g_b1; g_b1 = b1;
@@ -128,7 +169,9 @@ void OnTick()
       int from = (InpMode == 4 || InpMode == 5) ? 1 : 0;        // sweep levels exclude the newest bar
       g_hh = r[from].high; g_ll = r[from].low;
       for(int i = from + 1; i < from + 24; i++) { g_hh = MathMax(g_hh, r[i].high); g_ll = MathMin(g_ll, r[i].low); }
-      if(InpMode >= 9) { if(!pos && TimeCurrent() - g_out >= InpCool * 300) Levels(); return; }
+      if(InpMode >= 9 && InpMode <= 12) { if(!pos && TimeCurrent() - g_out >= InpCool * 300) Levels(); return; }
+      if(InpMode < 13)
+        {
       if(InpMode == 6 && !pos && TimeCurrent() - g_out >= InpCool * 300 && g_bias != 0)
         {
          double body = (r[0].close - r[0].open) * g_bias;
@@ -140,6 +183,12 @@ void OnTick()
          double rg = r[0].high - r[0].low, bd = r[0].close - r[0].open;
          if(rg >= 1.8 * B(hA5, 2) && MathAbs(bd) >= 0.6 * rg) { g_limDir = bd > 0 ? 1 : -1; g_lim = (r[0].high + r[0].low) / 2.0; g_limEnd = TimeCurrent() + 1800; }
         }
+        }
+     }
+   if(InpMode >= 13)
+     {
+      if(new1) Impulse(g_ok && !pos && g_n < InpMaxTrades && TimeCurrent() - g_out >= InpCool * 300);
+      return;
      }
    if(InpMode >= 9 || !g_ok || pos || TimeCurrent() - g_out < InpCool * 300) return;
    double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK), bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
