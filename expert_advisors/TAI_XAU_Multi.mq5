@@ -402,17 +402,17 @@ void DrawAnalysis()
      }
 
    // nearest price the robot waits for on each side
-   Plan pl[]; Plans(pl); ulong tk;
+   Plan wp[]; Plans(wp); ulong tk;
    if(!OwnPosition(tk))
       for(int d = -1; d <= 1; d += 2)
         {
          int best = -1;
-         for(int i = 0; i < ArraySize(pl); i++)
-            if(pl[i].dir == d && MathAbs(pl[i].level - px) < 12 * atr && (best < 0 || MathAbs(pl[i].level - px) < MathAbs(pl[best].level - px))) best = i;
+         for(int i = 0; i < ArraySize(wp); i++)
+            if(wp[i].dir == d && MathAbs(wp[i].level - px) < 12 * atr && (best < 0 || MathAbs(wp[i].level - px) < MathAbs(wp[best].level - px))) best = i;
          if(best < 0) continue;
-         string id = IntegerToString(d); double lv = pl[best].level; color c = d > 0 ? cUp : cDn;
+         string id = IntegerToString(d); double lv = wp[best].level; color c = d > 0 ? cUp : cDn;
          VRect("TAIV_z" + id, now, lv, right, lv - d * 0.6 * atr, d > 0 ? C'20,80,60' : C'105,38,32');
-         VTxt("TAIV_zt" + id, now + 300, lv - d * 0.3 * atr, StringFormat("%s kutish: %.2f (%s)", d > 0 ? "BUY" : "SELL", lv, pl[best].name), clrWhite, 9);
+         VTxt("TAIV_zt" + id, now + 300, lv - d * 0.3 * atr, StringFormat("%s kutish: %.2f (%s)", d > 0 ? "BUY" : "SELL", lv, wp[best].name), clrWhite, 9);
          VSeg("TAIV_za" + id, now + 300 * (d > 0 ? 10 : 4), lv, now + 300 * (d > 0 ? 12 : 6), lv + d * 1.1 * atr, c, STYLE_SOLID, 2, false, OBJ_ARROWED_LINE);
         }
    ObjectsDeleteAll(0, "TAIP_");                  // the panel is rebuilt on top of the drawings
