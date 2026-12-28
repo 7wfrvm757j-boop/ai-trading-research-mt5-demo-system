@@ -27,6 +27,16 @@ bool Dump(const ENUM_TIMEFRAMES tf, const int n, const string name)
 void OnStart()
   {
    SymbolSelect("XAUUSD", true);
+   // wait for the server connection, a fresh tick and synchronized series (data must not be stale)
+   for(int w = 0; w < 90; w++)
+     {
+      MqlTick tk;
+      bool fresh = TerminalInfoInteger(TERMINAL_CONNECTED) && SymbolInfoTick("XAUUSD", tk) && TimeCurrent() - tk.time < 60
+                   && TimeTradeServer() - tk.time < 120;
+      if(fresh && SeriesInfoInteger("XAUUSD", PERIOD_M15, SERIES_SYNCHRONIZED) && SeriesInfoInteger("XAUUSD", PERIOD_H1, SERIES_SYNCHRONIZED)) break;
+      Sleep(1000);
+     }
+   Sleep(2000);
    Dump(PERIOD_M15, InpM15Bars, "xau_m15.csv");
    Dump(PERIOD_H1,  InpH1Bars,  "xau_h1.csv");
    MqlTick t;
