@@ -21,6 +21,7 @@ input int    InpMaxAccount = 2;              // all XAUUSD positions and orders 
 input int    InpCommandSec = 60;             // a command older than this is refused
 input int    InpTickSec    = 15;             // a quote older than this is refused
 input bool   InpSelfTest   = false;          // Strategy Tester only: runs the built-in test list
+input bool   InpFeed       = false;          // Strategy Tester only: takes commands prepared by test/chain.mjs at their own time
 
 const string SYM = "XAUUSD";
 const string REQ[16] = {"v","symbol","direction","type","entry","sl","tp","lot","risk_usd","signal_id","strategy","timestamp","expiry","case","claude","risk_manager"};
@@ -50,7 +51,7 @@ string Sha(const string s)
    uchar d[], k[], r[]; int n = StringToCharArray(s, d, 0, WHOLE_ARRAY, CP_ACP) - 1; ArrayResize(d, n); if(CryptEncode(CRYPT_HASH_SHA256, d, k, r) <= 0) return("");
    string x = ""; for(int i = 0; i < ArraySize(r); i++) x += StringFormat("%02x", r[i]); return(x);
   }
-bool Killed() { return(FileIsExist(Path("KILL"), FILE_COMMON) || (!InpSelfTest && FileIsExist("AURELIA\\KILL", FILE_COMMON))); }
+bool Killed() { return(FileIsExist(Path("KILL"), FILE_COMMON) || (!InpSelfTest && !InpFeed && FileIsExist("AURELIA\\KILL", FILE_COMMON))); }
 bool IsDemo() { return(!t_real && AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_DEMO); }
 bool Online() { return(!t_offline && (MQLInfoInteger(MQL_TESTER) || TerminalInfoInteger(TERMINAL_CONNECTED) != 0)); }
 bool Allowed(const string s) { return(s != "" && StringFind("," + InpAllowed + ",", "," + s + ",") >= 0); }
@@ -151,13 +152,13 @@ int OnInit()
   {
    if(_Symbol != SYM) { Print("AURELIA_Robot: only XAUUSD"); return(INIT_FAILED); }
    if(AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO) { Print("AURELIA_Robot: not a demo account, it will not run"); return(INIT_FAILED); }
-   if(InpSelfTest && !MQLInfoInteger(MQL_TESTER)) return(INIT_FAILED); if(InpSelfTest && InpDir == "AURELIA\\bot") return(INIT_FAILED);
-   FolderCreate("AURELIA", FILE_COMMON); FolderCreate(InpDir, FILE_COMMON); if(InpSelfTest) { FileDelete(Path("used.txt"), FILE_COMMON); FileDelete(Path("command.txt"), FILE_COMMON); FileDelete(Path("KILL"), FILE_COMMON); FileDelete(Path("selftest.csv"), FILE_COMMON); }
+   if((InpSelfTest || InpFeed) && !MQLInfoInteger(MQL_TESTER)) return(INIT_FAILED); if((InpSelfTest || InpFeed) && InpDir == "AURELIA\\bot") return(INIT_FAILED);
+   FolderCreate("AURELIA", FILE_COMMON); FolderCreate(InpDir, FILE_COMMON); if(InpFeed) { FileDelete(Path("used.txt"), FILE_COMMON); FileDelete(Path("command.txt"), FILE_COMMON); FileDelete(Path("KILL"), FILE_COMMON); FileDelete(Path("chain.csv"), FILE_COMMON); } if(InpSelfTest) { FileDelete(Path("used.txt"), FILE_COMMON); FileDelete(Path("command.txt"), FILE_COMMON); FileDelete(Path("KILL"), FILE_COMMON); FileDelete(Path("selftest.csv"), FILE_COMMON); }
    string u = ReadAll("used.txt"); if(u != "") g_used = u; g_last = ReadAll("command.txt"); EventSetMillisecondTimer(500); Print("AURELIA_Robot started, allowed strategies: ", InpAllowed == "" ? "none" : InpAllowed); return(INIT_SUCCEEDED);
   }
-void OnDeinit(const int reason) { EventKillTimer(); Comment(""); if(InpSelfTest) TestEnd(); }
-void OnTimer() { if(InpSelfTest) return; Poll(); Manage(); Status(); }
-void OnTick() { if(InpSelfTest) { SelfTest(); return; } Manage(); }
+void OnDeinit(const int reason) { EventKillTimer(); Comment(""); if(InpSelfTest) TestEnd(); if(InpFeed) FeedEnd(); }
+void OnTimer() { if(InpSelfTest || InpFeed) return; Poll(); Manage(); Status(); }
+void OnTick() { if(InpSelfTest) { SelfTest(); return; } if(InpFeed) Feed(); Manage(); }
 
 //==================== test list, Strategy Tester only ====================
 int T_step = 0, T_ok = 0, T_all = 0, T_no = 0; long T_at = 0; string T_id = "", T_cmd = ""; double T_risk = 0, T_win = 0, T_open = 0, T_sl = 0, T_tp = 0; string T_out = "", T_strat = "TEST";
@@ -216,3 +217,21 @@ void SelfTest()
   }
 void TestEnd() { if(T_step < 99) Mark("the list ran to its end", false, "stopped at step " + IntegerToString(T_step)); else Mark("the list ran to its end", true, "all steps"); T_out += StringFormat("TOTAL;%d of %d passed\n", T_ok, T_all); WriteAll("selftest.csv", T_out); }
 double OnTester() { return(T_all > 0 ? 100.0 * T_ok / T_all : 0); }
+// commands made by the real Node chain for past moments: each is handed over at its own time, then checked against what MT5 really opened
+int F_i = 0; string F_out = "";
+void Feed()
+  {
+   long now = Now(); string f = "feed_" + IntegerToString(F_i) + ".txt", x = ReadAll(f); if(x == "") return; long ts = StringToInteger(Field(x, "timestamp")); if(now < ts) return; F_i++;
+   WriteAll("command.txt", x); g_reply = ""; Poll(); string id = Field(x, "signal_id"), got = "nothing opened"; bool same = false; int n = 0;
+   for(int i = 0; i < PositionsTotal(); i++) if(PositionGetTicket(i) > 0 && PositionGetString(POSITION_COMMENT) == id)
+     { n++; same = N(PositionGetDouble(POSITION_SL)) == Field(x, "sl") && N(PositionGetDouble(POSITION_TP)) == Field(x, "tp") && N(PositionGetDouble(POSITION_VOLUME)) == Field(x, "lot") && (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) == (Field(x, "direction") == "BUY"); got = StringFormat("open %s SL %s TP %s lot %s", N(PositionGetDouble(POSITION_PRICE_OPEN)), N(PositionGetDouble(POSITION_SL)), N(PositionGetDouble(POSITION_TP)), N(PositionGetDouble(POSITION_VOLUME))); }
+   for(int i = 0; i < OrdersTotal(); i++) if(OrderGetTicket(i) > 0 && OrderGetString(ORDER_COMMENT) == id)
+     { n++; same = N(OrderGetDouble(ORDER_SL)) == Field(x, "sl") && N(OrderGetDouble(ORDER_TP)) == Field(x, "tp") && N(OrderGetDouble(ORDER_PRICE_OPEN)) == Field(x, "entry") && N(OrderGetDouble(ORDER_VOLUME_CURRENT)) == Field(x, "lot"); got = StringFormat("waiting %s SL %s TP %s lot %s", N(OrderGetDouble(ORDER_PRICE_OPEN)), N(OrderGetDouble(ORDER_SL)), N(OrderGetDouble(ORDER_TP)), N(OrderGetDouble(ORDER_VOLUME_CURRENT))); }
+   F_out += StringFormat("%s;%s;%s %s %s entry %s SL %s TP %s lot %s;%s;%s\n", TimeToString((datetime)now, TIME_DATE | TIME_SECONDS), n == 1 && same ? "SAME" : n == 0 ? "NOT OPENED" : "DIFFERENT", id, Field(x, "direction"), Field(x, "type"), Field(x, "entry"), Field(x, "sl"), Field(x, "tp"), Field(x, "lot"), g_reply, got);
+  }
+void FeedEnd()
+  {
+   HistorySelect(0, TimeCurrent() + DAY);
+   for(int i = 0; i < HistoryDealsTotal(); i++) { ulong k = HistoryDealGetTicket(i); if(HistoryDealGetInteger(k, DEAL_ENTRY) != DEAL_ENTRY_OUT) continue; F_out += StringFormat("%s;CLOSED;%s;%s;%s\n", TimeToString((datetime)HistoryDealGetInteger(k, DEAL_TIME), TIME_DATE | TIME_SECONDS), HistoryDealGetString(k, DEAL_COMMENT), EnumToString((ENUM_DEAL_REASON)HistoryDealGetInteger(k, DEAL_REASON)), N(HistoryDealGetDouble(k, DEAL_PROFIT))); }
+   WriteAll("chain.csv", F_out);
+  }

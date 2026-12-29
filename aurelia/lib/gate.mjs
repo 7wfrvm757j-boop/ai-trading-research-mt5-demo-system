@@ -1,11 +1,12 @@
 // The final word. Deterministic: BUY or SELL only when Claude, the tests, the twelve agents and the risk rules all agree on the same signal. Nothing here can be talked round.
 import { encode } from './command.mjs';
 const f2 = x => x.toFixed(2);
-export function decide({ s, R, C, D, cfg, killed }) {
+export function decide({ s, R, C, D, cfg, killed, robot }) {   // robot: the last status.json of AURELIA_Robot, or null
   const no = [], add = (who, why) => no.push({ who, why });
   if (!s.ok) { add("Ma'lumot", s.why); return { action: 'NO TRADE', reasons: no, claude: 'KUTILMOQDA', risk: 'RAD', command: null }; }
   if (s.age > cfg.bridgeStaleSec) add("Ma'lumot", `${s.age.toFixed(0)} soniyadan beri yangilanmagan`); if (s.account.mode !== 'DEMO') add('Hisob', 'DEMO emas'); if (killed) add('Kill Switch', 'yoqilgan');
   if (C.online < C.of) add('Agentlar', `${C.of - C.online} tasi ishlamayapti`); if (!C.sameSnapshot) add('Agentlar', "bir xil vaqtdagi ma'lumotni ishlatmagan");
+  if (!robot || !(robot.age <= 5)) add('MT5 robot', 'ulanmagan'); else if (robot.mode !== 'DEMO') add('MT5 robot', 'hisob DEMO emas'); else if (!robot.trade_allowed) add('MT5 robot', 'Algo Trading ochiq emas');
   const c = R.strategy?.data?.best || null; if (!c) add('Strategiya', R.strategy?.reason || "signal yo'q");
   for (const b of C.blocks) if (b.agent !== 'Strategy Analyst' || c) add(b.agent, b.reason);
   const live = D && s.time - D.time <= cfg.decisionSec && s.time >= D.time && !!D.simulated === !!s.simulated; let claude = 'KUTILMOQDA';

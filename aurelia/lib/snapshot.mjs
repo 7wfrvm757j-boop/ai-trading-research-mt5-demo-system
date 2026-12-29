@@ -11,9 +11,9 @@ export class Reader {                                       // read-only access 
   get globalKill() { return fs.existsSync(path.join(this.dir, 'KILL')); }
 }
 const freeze = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k in o) freeze(o[k]); } return o; };
-export function takeSnapshot(rd, nowMs = Date.now()) {
-  const L = rd.json('live.json'), bars = {}, fail = why => ({ ok: false, why, age: L ? nowMs / 1000 - L.gmt : null });
-  if (!L || !L.tick?.ok) return fail("MT5 ma'lumoti yo'q"); if (L.symbol?.name !== 'XAUUSD') return fail('instrument XAUUSD emas');
+export function takeSnapshot(rd, nowMs = Date.now(), staleSec = 6) {
+  const L = rd.json('live.json'), bars = {}, age = L ? nowMs / 1000 - L.gmt : null, fail = why => ({ ok: false, why, age, last: L?.tick?.ok ? { bid: L.tick.bid, ask: L.tick.ask, t: L.tick.time_msc / 1000 } : null });
+  if (!L || !L.tick?.ok) return fail("MT5 ma'lumoti yo'q"); if (L.symbol?.name !== 'XAUUSD') return fail('instrument XAUUSD emas'); if (age > staleSec) return fail(`MT5 dan ${age < 120 ? Math.round(age) + ' soniyadan' : Math.round(age / 60) + ' daqiqadan'} beri yangi ma'lumot kelmayapti`);
   for (const t of TFS) { const b = rd.json(`bars_${t}.json`); if (!b?.bars?.length) return fail(`${t} shamlari yo'q`); bars[t] = b.bars; }
   const m5 = bars.M5.at(-1)[0]; for (const t of ['M15', 'M30', 'H1', 'H4']) if (bars[t].at(-1)[0] !== m5 - m5 % SEC[t]) return fail('shamlar hali moslashmagan');
   const time = L.server_time, sig = [time, L.tick.bid, L.tick.ask, ...TFS.map(t => bars[t].at(-1).join(','))].join('|');
