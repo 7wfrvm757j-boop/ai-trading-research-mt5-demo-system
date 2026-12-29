@@ -1,0 +1,31 @@
+# AURELIA: 12 agent, Claude va MT5 demo robot
+
+Faqat XAUUSD, faqat DEMO. Hozirgi holat: **NO TRADE**, chunki hech bir strategiya hamma sinovdan o'tmagan.
+
+```
+MT5 (TAI_Bridge, faqat o'qiydi) → bitta muzlatilgan snapshot → 12 agent → Claude (mustaqil qaror)
+   → darvoza (hamma shart) → command.txt (SHA-256) → AURELIA_Robot (hammasini qayta tekshiradi) → demo order yoki RAD
+```
+
+| Ish | Buyruq |
+|---|---|
+| MT5'ni robot bilan ochish | `terminal64.exe /config:"...\tester\live_aurelia.ini"` |
+| Panel (http://127.0.0.1:8788) | `powershell -ExecutionPolicy Bypass -File aurelia\start_aurelia.ps1` |
+| Claude uchun holat va xom hisob | `node claude_check.mjs` |
+| Claude qarorini topshirish | `node chief.mjs decide <fayl.json>` |
+| Testlar | `M1_DIR=<m1_real.csv va research.json papkasi> node --test test/aurelia.test.mjs` |
+| Jonli aloqa tekshiruvi (order ochmaydi) | `node test/live_check.mjs` |
+| Robot sinovi, 52 band | MT5 yopiq holda `mt5/selftest.ini` |
+| Butun zanjir sinovi | `node test/chain.mjs <m1 papkasi> <Common\Files\AURELIA\bot_chain>`, keyin `mt5/chain.ini` |
+
+**Agentlar** til modeli emas, hisoblovchi modullar. Har biri bir xil snapshot ID bilan xulosa, dalil va sabab beradi.
+
+**Claude** qarorni `claude/decision.json` orqali beradi. Hozir qo'lda rejim: qaror Claude Code sessiyasida yoziladi va 5 daqiqa kuchda turadi. Qaror bo'lmasa NO TRADE. Claude savdoni to'xtata oladi, lekin qulflarni ocholmaydi va sinovdan o'tgan narxlarni o'zgartira olmaydi. Avtomatik chaqiruv (`claude.mode = "cli"`) yozilgan, faqat soxta javob bilan sinalgan, o'chiq.
+
+**Strategiyaga ruxsat** ikki joyda alohida: `data/strategy_tests.json` + `research.json` (hamma shart bajarilishi kerak) va robotdagi `InpAllowed` (hozir bo'sh). Ikkalasi bo'lmasa order ochilmaydi.
+
+**Risk chegaralari:** bir savdoga 0.5% va 25 $ dan kichigi, lot ≤ 0.10, kunlik zarar 3%, robotning 1 ta savdosi, hisobda jami 2 ta, spred ≤ 0.50 $, SL majburiy, 22:45 server vaqtida yopish, eng ko'pi 8 soat.
+
+**Kill Switch** `AURELIA\bot\KILL` faylini yozadi: yangi order yo'q, kutilayotgan o'z orderi o'chadi, ochiq savdo SL bilan qoladi. Umumiy `AURELIA\KILL` fayli ham robotni to'xtatadi.
+
+Eski `terminal/` va `TAI_XAU_Multi` o'zgartirilmagan.

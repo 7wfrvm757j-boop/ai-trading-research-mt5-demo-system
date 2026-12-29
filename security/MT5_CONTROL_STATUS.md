@@ -41,3 +41,18 @@ Har bir imkoniyat alohida, dalil bilan. Hech bir REAL order yuborilmagan. Hech b
 | Rasmiy MT5 MCP | **Ulanmagan** (HTTP 401) | Token foydalanuvchi tomonidan yaratiladi |
 | Telegram ogohlantirish | Yoqilmagan, sinalmagan | Token qo'yilmagan |
 | Windows yoqilganda avtomatik ishga tushish | Sozlanmagan | Qo'lda: `tools\start_xau_terminal.ps1` |
+
+## 2026-12-29: AURELIA tizimi
+
+| Yo'l | Holat | Dalil |
+|---|---|---|
+| 12 agent, bitta snapshot | Ishlayapti, jonli | 12/12 ONLINE, bir xil snapshot ID |
+| Claude mustaqil qarori | Ishlayapti, **qo'lda** | 2 ta jonli holat; birinchisida Liquidity agentining xatosi topildi va tuzatildi |
+| Claude avtomatik chaqiruvi | **Yoqilmagan** | Faqat soxta javob bilan sinalgan |
+| Buyruqning robotga yetishi | Ishlayapti, jonli | `live_check.mjs` 9/9, javob 0.3–0.5 s |
+| Order ochish, SL, TP, lot | **Faqat MT5 testerida** (real tik) | 52/52 va 23/24; demo hisobda bu robot order ochmagan |
+| Kill Switch paneldan robotgacha | Ishlayapti, jonli | robot `killed=true` qaytardi; kutilayotgan orderni o'chirishi testerda sinalgan |
+| MT5 aloqasi uzilishi, REAL hisob rad etilishi | Testerda, sun'iy holat bilan | Jonli uzilish sinalmagan |
+| Yopilgandan keyin qayta tiklanish | Ishlayapti, jonli | 1.3 s |
+
+MT5 testeri ini faylida yozilmagan parametrni oldingi sinovdan eslab qoladi. Shuning uchun AURELIA sozlamalarida hamma parametr yozilgan.
