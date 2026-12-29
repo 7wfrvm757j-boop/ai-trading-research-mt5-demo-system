@@ -207,7 +207,7 @@ void SelfTest()
    if(st == 25) { if(PositionsTotal() == 0) { Closed("that trade closes as planned"); T_step = 24; T_at = now + 60; } return; }
    // the two time limits: a wide trade is opened on each day until one is still open when the limit comes
    if(st == 26 || st == 28)
-     { long from = st == 26 ? 10 * 3600 : 20 * 3600 + 1800; if(sec < from || sec > from + 600) return; string r = Give(Make(1, false, 12, 2)); if(r == "OPENED") { T_step++; T_at = now; } else { Mark("a trade for the time limit", false, r); T_at = now + 3600; } return; }
+     { long from = st == 26 ? 10 * 3600 : 20 * 3600 + 1800; if(sec < from || sec > from + 600) return; string r = Give(Make(1, false, MathFloor(Limit()) - 1, 2)); if(r == "OPENED") { T_step++; T_at = now; } else { Mark("a trade for the time limit", false, r); T_at = now + 3600; } return; }
    if(st == 27 || st == 29)
      {
       if(PositionsTotal() > 0) return; string how = ""; double p = LastProfit(how); long held = now - T_at; if(how != "DEAL_REASON_EXPERT") { T_step--; return; }
