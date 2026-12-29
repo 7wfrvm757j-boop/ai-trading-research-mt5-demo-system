@@ -26,7 +26,7 @@ MT5 (TAI_Bridge, faqat o'qiydi) → bitta muzlatilgan snapshot → 12 agent → 
 
 **Risk chegaralari:** bir savdoga 0.5% va 25 $ dan kichigi, lot ≤ 0.10, kunlik zarar 15 $ (yangi savdoning riski ham shu qoldiqqa sig'ishi kerak), +40 $ dan keyin yangi savdo yo'q, ketma-ket 2 zarardan keyin to'xtash, hisobda jami 1 ta savdo, spred ≤ 0.50 $, SL majburiy, 22:45 server vaqtida yopish, eng ko'pi 8 soat. Bularni panel ham, robot ham alohida tekshiradi.
 
-**Kunlik jurnal:** `data/journal/<sana>.md`, har daqiqada yangilanadi. RETEST va VOLBRK alohida kuzatiladi (simulyatsiya, 0.01 lot, order yuborilmaydi).
+**Kunlik jurnal:** `data/journal/<sana>.md`, har daqiqada yangilanadi. SWEEP va MOMENTUM alohida kuzatiladi (simulyatsiya, 0.01 lot, order yuborilmaydi).
 
 **Kill Switch** `AURELIA\bot\KILL` faylini yozadi: yangi order yo'q, kutilayotgan o'z orderi o'chadi, ochiq savdo SL bilan qoladi. Umumiy `AURELIA\KILL` fayli ham robotni to'xtatadi.
 
@@ -34,10 +34,10 @@ Eski `terminal/` va `TAI_XAU_Multi` o'zgartirilmagan.
 
 ## DEMO tajriba rejimi (standart holatda o'chiq)
 
-Sinovdan to'liq o'tmagan RETEST va VOLBRK'ni faqat demo hisobda, egasining yozma ruxsati bilan, bir kunga ochadi. Ikki alohida qulf bor, ikkalasi ochilmasa order bo'lmaydi:
+Sinovdan to'liq o'tmagan SWEEP'ni (4/8; 2026-12-29 kechqurun egasi RETEST va VOLBRK'ni olib tashladi) faqat demo hisobda, egasining yozma ruxsati bilan, bir kunga ochadi. Ikki alohida qulf bor, ikkalasi ochilmasa order bo'lmaydi:
 
 1. Tizim: `node experiment.mjs on --egasi-ruxsat-berdi` (21:00 server vaqtida o'zi tugaydi), `off`, `status`.
-2. Robot: MT5 `tester\live_experiment.ini` bilan ochiladi (`InpAllowed=RETEST,VOLBRK`). Bu qulf o'zi yopilmaydi: kun oxirida MT5 yana `live_aurelia.ini` bilan ochiladi.
+2. Robot: MT5 `tester\live_experiment.ini` bilan ochiladi (`InpAllowed=SWEEP`). Bu qulf o'zi yopilmaydi: kun oxirida MT5 yana `live_aurelia.ini` bilan ochiladi.
 
 Agentlar, Claude, Risk Manager, kunlik chegaralar, Kill Switch va robotning o'z tekshiruvlari o'zgarmaydi. Rejim yoqilganda Claude Code o'zi chaqiriladi, faqat boshqa to'siq qolmaganda.
 
@@ -53,9 +53,9 @@ Agentlar, Claude, Risk Manager, kunlik chegaralar, Kill Switch va robotning o'z 
 Sinov natijasi **3/8** (`../backtests/2026-12-29_momentum_5m_8_gates.md`), shuning uchun standart holatda faqat kuzatadi. Order uchun ikkala qulfda alohida istisno kerak:
 
 1. Tizim: `node experiment.mjs on --egasi-ruxsat-berdi --momentum-istisnosi`
-2. Robot: `tester\live_experiment_momentum.ini` (`InpAllowed=RETEST,VOLBRK,MOMENTUM`)
+2. Robot: `tester\live_experiment_momentum.ini` (`InpAllowed=SWEEP,MOMENTUM`)
 
-Bu so'zsiz `on` faqat RETEST va VOLBRK'ni ochadi.
+Bu so'zsiz `on` faqat SWEEP'ni ochadi.
 
 ### DEMO tajribasi (1–2 kun)
 

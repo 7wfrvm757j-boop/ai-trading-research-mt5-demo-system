@@ -1,6 +1,6 @@
 ; DEMO EXPERIMENT, second lock open: only after the owner's written permission, for one day. Every other limit is the same as in aurelia_live.set.
 InpDir=AURELIA\bot
-InpAllowed=RETEST,VOLBRK
+InpAllowed=SWEEP
 InpMagic=2026400
 InpRiskPct=0.5
 InpDailyLoss=3.0
