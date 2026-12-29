@@ -1,0 +1,9 @@
+// node experiment.mjs status | off | on --egasi-ruxsat-berdi      "on" is only for after the owner has said yes in writing. It ends by itself at 21:00 server time.
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { TRIAL, FILE } from './lib/experiment.mjs';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DATA = process.env.AURELIA_DATA || path.join(HERE, 'data'), base = process.env.AURELIA_DIR || path.join(process.env.APPDATA || '', 'MetaQuotes', 'Terminal', 'Common', 'Files', 'AURELIA'), f = path.join(DATA, FILE), rd = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } }, cmd = process.argv[2] || 'status';
+if (cmd === 'off') { fs.rmSync(f, { force: true }); console.log("Tajriba o'chirildi"); }
+else if (cmd === 'on') {
+  const L = rd(path.join(base, 'live.json')), stop = w => { console.log('YOQILMADI: ' + w); process.exit(1); }; if (process.argv[3] !== '--egasi-ruxsat-berdi') stop("egasining yozma ruxsati ko'rsatilmagan"); if (!L || Math.abs(Date.now() / 1000 - L.gmt) > 6 || !L.connected) stop("MT5 jonli ma'lumoti yo'q"); if (L.account.mode !== 'DEMO') stop('hisob DEMO emas');
+  const t = L.server_time, until = t - t % 86400 + 21 * 3600; if (t >= until) stop('bugungi savdo vaqti tugagan'); fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify({ on: true, strategies: TRIAL, from: t, until, at: new Date().toISOString(), by: 'egasining yozma ruxsati' })); fs.renameSync(f + '.tmp', f); console.log('Tajriba yoqildi, 21:00 server vaqtigacha');
+}
+const j = rd(f), r = rd(path.join(base, 'bot', 'status.json')); console.log(`1-qulf, tizim: ${j ? 'OCHIQ, tugashi ' + new Date((j.until + 10800) * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' Toshkent' : 'YOPIQ'}`); console.log(`2-qulf, robot: ${r ? (r.allowed ? 'OCHIQ: ' + r.allowed : 'YOPIQ') + ', hisob ' + r.mode : "ma'lumot yo'q"}`);
