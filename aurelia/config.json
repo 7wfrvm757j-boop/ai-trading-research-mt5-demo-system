@@ -9,7 +9,7 @@
   "dailyLossUsd": 15,
   "dailyGoalUsd": 40,
   "maxLossStreak": 2,
-  "watch": ["RETEST", "VOLBRK"],
+  "watch": ["RETEST", "VOLBRK", "MOMENTUM"],
   "maxSpread": 0.50,
   "minNetRR": 0.8,
   "newsMinutes": 30,

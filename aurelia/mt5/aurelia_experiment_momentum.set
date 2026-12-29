@@ -1,0 +1,17 @@
+; DEMO EXPERIMENT WITH THE SEPARATE MOMENTUM EXCEPTION (3 of 8 tests), second lock open: only after the owner's written permission, for one day. Every other limit is the same as in aurelia_live.set.
+InpDir=AURELIA\bot
+InpAllowed=RETEST,VOLBRK,MOMENTUM
+InpMagic=2026400
+InpRiskPct=0.5
+InpDailyLoss=3.0
+InpMaxSpread=0.50
+InpMinNetRR=0.8
+InpMaxOwn=1
+InpMaxAccount=1
+InpLossUsd=15.0
+InpGoalUsd=40.0
+InpMaxStreak=2
+InpCommandSec=60
+InpTickSec=15
+InpSelfTest=false
+InpFeed=false

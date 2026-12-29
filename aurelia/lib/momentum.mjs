@@ -56,3 +56,12 @@ export const MOMENTUM = {
     return { dir: q.dir, type: 'market', sl: q.deep - q.dir * 0.2 * c.a5[i], key: 'M' + q.t0 + p.mode, level: q.to, why: [`${q.points} punktlik M5 impuls, hajm ${q.volume.toFixed(1)}x, ATR ${q.atr.toFixed(1)}x, tana ${(q.body * 100).toFixed(0)}%`, NAME[p.mode]] };
   },
 };
+// one line per move for the journal and the dashboard: what was seen, how it was measured and how it ended. Overlapping refused windows of one move are one line.
+export function episodes(c, K, from) {
+  const S = scan(c, K), out = []; for (let i = 0; i < c.m5.n; i++) {
+    const q = S[i]; if (!q || c.m5.t[i] < from) continue; const T = c.m5.t[i] + 300, acc = q.phase !== 'rad'; let e = null;
+    for (let k = out.length - 1; k >= Math.max(0, out.length - 4) && !e; k--) { const o = out[k]; if (acc ? o.accepted && o.t0 === q.t0 && o.dir === q.dir : !o.accepted && o.dir === q.dir && T - o.last <= 1800) e = o; }
+    if (!e) out.push(e = { t0: q.t0, first: T, dir: q.dir, accepted: acc, confirmed: [] }); if (acc || !e.points || q.points >= e.points) Object.assign(e, { points: q.points, atr: +q.atr.toFixed(2), volume: +q.volume.toFixed(2), body: +q.body.toFixed(2), from: q.from, to: q.to, note: q.note });
+    e.last = T; e.phase = q.phase; e.ret = q.ret === undefined ? null : +q.ret.toFixed(2); if (acc && q.phase === 'kutish') e.note = q.conf.late || (q.fresh ? 'yangi impuls' : 'tasdiq kutilmoqda'); for (const k of ['pull', 'retest', 'cont']) if (q.conf[k]) e.confirmed.push({ kind: k, t: T });
+  } return out;
+}
