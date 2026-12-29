@@ -15,7 +15,7 @@ export function impulseAt(c, i, K) {
     best = { dir: d, s, t0: b.t[s], from: lo[s], to: hi[i], len, points: Math.round(len / PT), bars: w, atr: len / c.a5[s - 1], body: range ? body / range : 0, volume: v0 ? v / w / (v0 / W.volBars) : 0 };
   }
   if (!best) return null; best.bad = [];
-  if (best.points > W.maxPt) best.bad.push(`${W.maxPt} punktdan katta`); if (best.atr < K) best.bad.push(`ATR ga nisbatan kichik (${best.atr.toFixed(1)}x, kerak ${K}x)`); if (best.body < W.body) best.bad.push(`sham tanasi zaif (${(best.body * 100).toFixed(0)}%, kerak ${W.body * 100}%)`); if (best.volume < W.volume) best.bad.push(`hajm past (${best.volume.toFixed(2)}x, kerak ${W.volume}x)`);
+  if (best.points > W.maxPt) best.bad.push(`${W.maxPt} punktdan katta`); if (best.atr < K) best.bad.push(`ATR ga nisbatan kichik (${best.atr.toFixed(1)}x, kerak ${K}x)`); if (best.body < W.body) best.bad.push(`sham tanasi zaif (${(best.body * 100).toFixed(0)}%, kerak ${Math.round(W.body * 100)}%)`); if (best.volume < W.volume) best.bad.push(`hajm past (${best.volume.toFixed(2)}x, kerak ${W.volume}x)`);
   return best;
 }
 // state of the scanner after every closed bar: q.phase is null, 'kutish' (waiting for a confirmation), 'bekor' (over) or 'rad' (move of the size, but a filter failed)
@@ -62,6 +62,6 @@ export function episodes(c, K, from) {
     const q = S[i]; if (!q || c.m5.t[i] < from) continue; const T = c.m5.t[i] + 300, acc = q.phase !== 'rad'; let e = null;
     for (let k = out.length - 1; k >= Math.max(0, out.length - 4) && !e; k--) { const o = out[k]; if (acc ? o.accepted && o.t0 === q.t0 && o.dir === q.dir : !o.accepted && o.dir === q.dir && T - o.last <= 1800) e = o; }
     if (!e) out.push(e = { t0: q.t0, first: T, dir: q.dir, accepted: acc, confirmed: [] }); if (acc || !e.points || q.points >= e.points) Object.assign(e, { points: q.points, atr: +q.atr.toFixed(2), volume: +q.volume.toFixed(2), body: +q.body.toFixed(2), from: q.from, to: q.to, note: q.note });
-    e.last = T; e.phase = q.phase; e.ret = q.ret === undefined ? null : +q.ret.toFixed(2); if (acc && q.phase === 'kutish') e.note = q.conf.late || (q.fresh ? 'yangi impuls' : 'tasdiq kutilmoqda'); for (const k of ['pull', 'retest', 'cont']) if (q.conf[k]) e.confirmed.push({ kind: k, t: T });
+    e.last = T; e.phase = q.phase; e.ret = q.ret === undefined ? null : +q.ret.toFixed(2); if (acc && q.phase === 'kutish') e.note = q.conf.late || (q.fresh ? 'yangi impuls' : 'tasdiq kutilmoqda'); for (const k of ['pull', 'retest', 'cont']) if (q.conf[k]) e.confirmed.push({ kind: k, t: T }); if (acc && q.phase === 'kutish' && e.confirmed.length && !q.conf.late) e.note = 'tasdiq chiqdi';
   } return out;
 }
