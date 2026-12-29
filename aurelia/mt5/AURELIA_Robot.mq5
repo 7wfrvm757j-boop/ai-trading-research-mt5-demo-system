@@ -8,7 +8,7 @@
 //| it is empty by default, so by default nothing can be traded.     |
 //+------------------------------------------------------------------+
 #property strict
-#property version "1.00"
+#property version "1.10"
 input string InpDir        = "AURELIA\\bot"; // folder in Common\Files
 input string InpAllowed    = "";             // strategies that passed every test, comma separated; empty = none
 input long   InpMagic      = 2026400;
@@ -17,7 +17,10 @@ input double InpDailyLoss  = 3.0;            // % of the day's starting balance,
 input double InpMaxSpread  = 0.50;           // USD
 input double InpMinNetRR   = 0.8;            // reward to risk after costs
 input int    InpMaxOwn     = 1;              // own positions and orders
-input int    InpMaxAccount = 2;              // all XAUUSD positions and orders of the account
+input int    InpMaxAccount = 1;              // all XAUUSD positions and orders of the account
+input double InpLossUsd    = 15.0;           // USD, loss of the day at which trading stops; a new trade must also fit inside what is left; 0 = off
+input double InpGoalUsd    = 40.0;           // USD, closed profit of the day after which no new trade is opened; 0 = off
+input int    InpMaxStreak  = 2;              // own losing trades in a row today; 0 = off
 input int    InpCommandSec = 60;             // a command older than this is refused
 input int    InpTickSec    = 15;             // a quote older than this is refused
 input bool   InpSelfTest   = false;          // Strategy Tester only: runs the built-in test list
@@ -30,7 +33,7 @@ const int DAY = 86400, FROM = 3 * 3600, TILL = 21 * 3600, FLAT = 81900, MAXHOLD 
 struct Cmd { string id, strat, kase; int dir; bool lim; double entry, sl, tp, lot, risk; long ts, exp; };
 string g_last = "", g_used = "|", g_reply = "", g_note = "kutmoqda"; ulong g_statusAt = 0;
 // overrides of the test list; they are only ever set inside the Strategy Tester
-bool t_real = false, t_offline = false; double t_day = 0, t_spread = 0; int t_tick = 0;
+bool t_real = false, t_offline = false; double t_day = 0, t_spread = 0; int t_tick = 0; double g_loss = 0, g_goal = 0; int g_streak = 0;
 
 string N(const double v, const int d = 2) { return(DoubleToString(v, d)); }
 long   Now() { return((long)TimeTradeServer()); }
@@ -73,9 +76,21 @@ double DayResult()
      { ulong t = HistoryDealGetTicket(i); long y = HistoryDealGetInteger(t, DEAL_TYPE); if(y != DEAL_TYPE_BUY && y != DEAL_TYPE_SELL) continue; s += HistoryDealGetDouble(t, DEAL_PROFIT) + HistoryDealGetDouble(t, DEAL_SWAP) + HistoryDealGetDouble(t, DEAL_COMMISSION) + HistoryDealGetDouble(t, DEAL_FEE); }
    return(s);
   }
+// own losing trades in a row today, counted from the latest one
+int Streak()
+  {
+   long n = Now(); int c = 0; if(!HistorySelect((datetime)(n - n % DAY), (datetime)(n + 3600))) return(99);
+   for(int i = 0; i < HistoryDealsTotal(); i++)
+     { ulong t = HistoryDealGetTicket(i); if(HistoryDealGetInteger(t, DEAL_MAGIC) != InpMagic && StringFind(g_used, "|" + HistoryDealGetString(t, DEAL_COMMENT) + "|") < 0) continue; if(HistoryDealGetInteger(t, DEAL_ENTRY) == DEAL_ENTRY_IN) continue;
+      c = HistoryDealGetDouble(t, DEAL_PROFIT) + HistoryDealGetDouble(t, DEAL_SWAP) + HistoryDealGetDouble(t, DEAL_COMMISSION) + HistoryDealGetDouble(t, DEAL_FEE) < 0 ? c + 1 : 0; }
+   return(c);
+  }
+// USD that may still be lost today
+double Left() { return(g_loss <= 0 ? 1e9 : g_loss + DayResult() + AccountInfoDouble(ACCOUNT_EQUITY) - AccountInfoDouble(ACCOUNT_BALANCE)); }
 bool DayBlocked(string &why)
   {
    double done = DayResult(), fl = AccountInfoDouble(ACCOUNT_EQUITY) - AccountInfoDouble(ACCOUNT_BALANCE), lim = (t_day > 0 ? t_day : InpDailyLoss) / 100.0 * (AccountInfoDouble(ACCOUNT_BALANCE) - done);
+   if(g_goal > 0 && done >= g_goal) { why = "kunlik foyda maqsadi bajarilgan: " + N(done); return(true); } if(g_streak > 0 && Streak() >= g_streak) { why = "ketma-ket zarar: " + IntegerToString(Streak()) + " ta"; return(true); } if(g_loss > 0) lim = MathMin(lim, g_loss);
    if(done + fl > -lim) return(false); why = "kunlik zarar limiti: " + N(done + fl) + " / -" + N(lim); return(true);
   }
 bool Seen(const string id)
@@ -105,7 +120,7 @@ string Validate(const string raw, Cmd &c, MqlTradeRequest &q)
    double px = c.dir > 0 ? t.ask : t.bid, e = c.lim ? c.entry : px; if(c.sl <= 0) return("Stop Loss yoq"); double dist = (e - c.sl) * c.dir, win = (c.tp - e) * c.dir; if(dist <= 0) return("Stop Loss notogri tomonda"); if(c.tp <= 0 || win <= 0) return("Take Profit notogri tomonda");
    if(dist < 1.0 || dist < SymbolInfoInteger(SYM, SYMBOL_TRADE_STOPS_LEVEL) * _Point) return("Stop Loss juda yaqin"); if((win - COMM) / (dist + SLIP + COMM) < InpMinNetRR) return("Risk/Reward past"); if(!c.lim && MathAbs(px - c.entry) > 0.25 * dist) return("narx qochgan"); if(c.lim && (px - c.entry) * c.dir <= 0) return("limit narxi otib ketgan");
    double step = SymbolInfoDouble(SYM, SYMBOL_VOLUME_STEP), per = 0; if(!OrderCalcProfit(c.dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, SYM, 1.0, e, c.sl, per)) return("risk hisoblanmadi"); per = -per + (spread + 2 * SLIP) * SymbolInfoDouble(SYM, SYMBOL_TRADE_CONTRACT_SIZE);
-   if(c.lot < SymbolInfoDouble(SYM, SYMBOL_VOLUME_MIN) - 1e-9 || c.lot > CAP_LOT + 1e-9 || MathAbs(c.lot / step - MathRound(c.lot / step)) > 1e-6) return("lot notogri"); double risk = per * c.lot; if(risk > Limit() + 0.005) return("risk limitdan yuqori: " + N(risk) + " / " + N(Limit())); if(MathAbs(risk - c.risk) > MathMax(0.5, 0.15 * risk)) return("aytilgan risk mos emas: " + N(c.risk) + " / " + N(risk)); c.risk = risk;
+   if(c.lot < SymbolInfoDouble(SYM, SYMBOL_VOLUME_MIN) - 1e-9 || c.lot > CAP_LOT + 1e-9 || MathAbs(c.lot / step - MathRound(c.lot / step)) > 1e-6) return("lot notogri"); double risk = per * c.lot; if(risk > Limit() + 0.005) return("risk limitdan yuqori: " + N(risk) + " / " + N(Limit())); if(risk > Left() + 0.005) return("kunlik zarar limitiga sigmaydi: " + N(risk) + " / " + N(Left())); if(MathAbs(risk - c.risk) > MathMax(0.5, 0.15 * risk)) return("aytilgan risk mos emas: " + N(c.risk) + " / " + N(risk)); c.risk = risk;
    ZeroMemory(q); q.symbol = SYM; q.volume = c.lot; q.price = NormalizeDouble(e, _Digits); q.sl = NormalizeDouble(c.sl, _Digits); q.tp = NormalizeDouble(c.tp, _Digits); q.magic = InpMagic; q.comment = c.id; q.deviation = 30; long fm = SymbolInfoInteger(SYM, SYMBOL_FILLING_MODE);
    if(c.lim) { q.action = TRADE_ACTION_PENDING; q.type = c.dir > 0 ? ORDER_TYPE_BUY_LIMIT : ORDER_TYPE_SELL_LIMIT; q.type_filling = ORDER_FILLING_RETURN; q.type_time = ORDER_TIME_SPECIFIED; q.expiration = (datetime)c.exp; }
    else { q.action = TRADE_ACTION_DEAL; q.type = c.dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL; q.type_filling = (fm & SYMBOL_FILLING_FOK) != 0 ? ORDER_FILLING_FOK : (fm & SYMBOL_FILLING_IOC) != 0 ? ORDER_FILLING_IOC : ORDER_FILLING_RETURN; }
@@ -144,13 +159,14 @@ void Manage()
 void Status()
   {
    ulong t = GetTickCount64(); if(g_statusAt && t - g_statusAt < 1000) return; g_statusAt = t;
-   WriteAll("status.json", StringFormat("{\"version\":\"1.00\",\"gmt\":%I64d,\"server_time\":%I64d,\"mode\":\"%s\",\"online\":%s,\"trade_allowed\":%s,\"killed\":%s,\"allowed\":\"%s\",\"magic\":%I64d,\"own\":%d,\"account\":%d,\"limit_usd\":%s,\"day\":%s,\"last\":\"%s\"}", (long)TimeGMT(), Now(), IsDemo() ? "DEMO" : "NOT DEMO", Online() ? "true" : "false",
-            MQLInfoInteger(MQL_TRADE_ALLOWED) && TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ? "true" : "false", Killed() ? "true" : "false", InpAllowed, InpMagic, Count(true), Count(false), N(Limit()), N(DayResult()), g_note));
+   WriteAll("status.json", StringFormat("{\"version\":\"1.10\",\"gmt\":%I64d,\"server_time\":%I64d,\"mode\":\"%s\",\"online\":%s,\"trade_allowed\":%s,\"killed\":%s,\"allowed\":\"%s\",\"magic\":%I64d,\"own\":%d,\"account\":%d,\"limit_usd\":%s,\"day\":%s,\"streak\":%d,\"loss_usd\":%s,\"goal_usd\":%s,\"last\":\"%s\"}", (long)TimeGMT(), Now(), IsDemo() ? "DEMO" : "NOT DEMO", Online() ? "true" : "false",
+            MQLInfoInteger(MQL_TRADE_ALLOWED) && TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ? "true" : "false", Killed() ? "true" : "false", InpAllowed, InpMagic, Count(true), Count(false), N(Limit()), N(DayResult()), Streak(), N(g_loss), N(g_goal), g_note));
    Comment("AURELIA robot (DEMO)  ", Killed() ? "KILL SWITCH" : "tayyor", "\nRuxsatli strategiya: ", InpAllowed == "" ? "yo'q, savdo ochilmaydi" : InpAllowed, "\nOxirgi buyruq: ", g_note);
   }
 void Poll() { string x = ReadAll("command.txt"); if(x == "" || x == g_last) return; g_last = x; Process(x); }
 int OnInit()
   {
+   g_loss = InpLossUsd; g_goal = InpGoalUsd; g_streak = InpMaxStreak;
    if(_Symbol != SYM) { Print("AURELIA_Robot: only XAUUSD"); return(INIT_FAILED); }
    if(AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO) { Print("AURELIA_Robot: not a demo account, it will not run"); return(INIT_FAILED); }
    if((InpSelfTest || InpFeed) && !MQLInfoInteger(MQL_TESTER)) return(INIT_FAILED); if(InpSelfTest && InpFeed) { Print("AURELIA_Robot: choose one test mode"); return(INIT_FAILED); } if((InpSelfTest || InpFeed) && InpDir == "AURELIA\\bot") return(INIT_FAILED);
@@ -162,7 +178,7 @@ void OnTimer() { if(InpSelfTest || InpFeed) return; Poll(); Manage(); Status(); 
 void OnTick() { if(InpSelfTest) { SelfTest(); return; } if(InpFeed) Feed(); static long at = 0; long n = Now(); if(n != at) { at = n; Manage(); } }
 
 //==================== test list, Strategy Tester only ====================
-int T_step = 0, T_ok = 0, T_all = 0, T_no = 0; long T_at = 0; string T_id = "", T_cmd = ""; double T_risk = 0, T_win = 0, T_open = 0, T_sl = 0, T_tp = 0; string T_out = "", T_strat = "TEST";
+int T_step = 0, T_ok = 0, T_all = 0, T_no = 0; long T_at = 0; string T_id = "", T_cmd = ""; double T_risk = 0, T_win = 0, T_open = 0, T_sl = 0, T_tp = 0; string T_out = "", T_strat = "TEST"; bool T_goal = false;
 void Mark(const string name, const bool ok, const string got) { T_all++; if(ok) T_ok++; T_out += StringFormat("%s;%s;%s;%s\n", TimeToString((datetime)Now(), TIME_DATE | TIME_MINUTES), ok ? "PASS" : "FAIL", name, got); Print("TEST ", ok ? "PASS " : "FAIL ", name, " | ", got); }
 // a correct command for the present price; f=v replaces one field
 string Make(const int dir, const bool lim, const double dist, const double rr, const string f = "", const string v = "", const bool resum = true, const int expiry = 600, const double away = 3.0)
@@ -205,7 +221,7 @@ void SelfTest()
    if(st == 21) { Mark("an unfilled order is removed at expiry", OrdersTotal() == 0 && PositionsTotal() == 0, StringFormat("orders %d", OrdersTotal())); string r = Give(Make(-1, true, 5, 2, "", "", true, 7200, 60)); WriteAll("KILL", "test"); Manage(); Mark("kill switch removes the waiting order", r == "PLACED" && OrdersTotal() == 0, StringFormat("%s, orders left %d", r, OrdersTotal())); FileDelete(Path("KILL"), FILE_COMMON); T_step = 22; T_at = now + 60; return; }
    if(st == 22) { OpenOne("a position for the kill test", 1, 12, 2); WriteAll("KILL", "test"); Manage(); Mark("kill switch leaves an open position with its stop", PositionsTotal() == 1 && PositionSelect(SYM) && PositionGetDouble(POSITION_SL) > 0, "open positions " + IntegerToString(PositionsTotal())); FileDelete(Path("KILL"), FILE_COMMON); T_step = 23; return; }
    if(st == 23) { if(PositionsTotal() == 0) { string how = ""; double p = LastProfit(how); long h = now - T_at; Mark("position ends by stop, target or time limit", how != "DEAL_REASON_EXPERT" || h >= MAXHOLD - 60 || sec >= FLAT, StringFormat("%s after %d min, %s", how, (int)(h / 60), N(p))); T_step = 24; T_at = now + 60; } return; }
-   if(st == 24) { double d = DayResult(); if(d >= 0) { if(Count(false) == 0 && T_no < 400) { OpenOne("trade to reach a losing day", T_no % 2 == 1 ? 1 : -1, 3, 3); T_step = 25; } return; } t_day = -d / AccountInfoDouble(ACCOUNT_BALANCE) * 100 * 0.5; Refuse("daily loss limit", Make(1, false, 5, 2), "kunlik zarar"); t_day = 0; T_step = 26; return; }
+   if(st == 24) { double d = DayResult(); if(d > 0 && !T_goal) { T_goal = true; g_goal = d * 0.5; Refuse("goal of the day reached", Make(1, false, 5, 2), "foyda maqsadi"); g_goal = 0; } if(d >= 0) { if(Count(false) == 0 && T_no < 400) { OpenOne("trade to reach a losing day", T_no % 2 == 1 ? 1 : -1, 3, 3); T_step = 25; } return; } t_day = -d / AccountInfoDouble(ACCOUNT_BALANCE) * 100 * 0.5; Refuse("daily loss limit", Make(1, false, 5, 2), "kunlik zarar"); t_day = 0; g_loss = -d * 0.5; Refuse("daily loss in USD", Make(1, false, 5, 2), "kunlik zarar limiti"); g_loss = -d + 5; Refuse("trade larger than what may still be lost today", Make(1, false, 5, 2), "sigmaydi"); g_loss = 0; int k = Streak(); g_streak = 2; if(k >= 2) Refuse("two losses in a row", Make(1, false, 5, 2), "ketma-ket"); else Mark("two losses in a row", false, IntegerToString(k)); g_streak = 0; T_step = 26; return; }
    if(st == 25) { if(PositionsTotal() == 0) { Closed("that trade closes as planned"); T_step = 24; T_at = now + 60; } return; }
    // the two time limits: a wide trade is opened on each day until one is still open when the limit comes
    if(st == 26 || st == 28)
