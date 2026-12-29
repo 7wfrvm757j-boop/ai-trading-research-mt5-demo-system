@@ -1,17 +1,19 @@
-// node research/two.mjs <dir with m1_hist.csv, m1_real.csv, replay_*.csv> <out dir>
+// node research/two.mjs <dir with m1_hist.csv, m1_real.csv, replay_*.csv, m5_vol.csv> <out dir> [ids, default RETEST,VOLBRK] [out file]
 // Separate study of BOS retest and Volatility breakout. The eight gates below were fixed before the first run and are never edited to make a strategy pass.
 import fs from 'node:fs'; import path from 'node:path';
-import { loadM1, context, SPLIT } from '../lib/data.mjs'; import { byId, HOURS, finish } from '../lib/strategies.mjs'; import { backtest, stats, monteCarlo, COST } from '../lib/sim.mjs';
+import { loadM1, context, SPLIT } from '../lib/data.mjs'; import { byId, HOURS, finish } from '../lib/strategies.mjs'; import { MOMENTUM } from '../lib/momentum.mjs'; import { backtest, stats, monteCarlo, COST } from '../lib/sim.mjs';
 export const GATES = ['TRAIN > 0', 'VALID > 0', 'OOS PF >= 1.10', 'Walk-forward > 0', 'Parameters stable >= 60%', 'Extra cost 0.20$ OOS > 0', 'Monte Carlo ruin < 5%', 'Double cost: all data > 0 and OOS > 0'];
-const [, , dir, out] = process.argv, inR = (tr, [a, b]) => tr.filter(x => x.t >= a && x.t < b), rnd = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toFixed(4) : v)), day = t => new Date(t * 1000).toISOString().slice(0, 10);
+const [, , dir, out, ids = 'RETEST,VOLBRK', outFile = 'strategy_tests.json'] = process.argv, LIST = { ...byId, MOMENTUM: { ...MOMENTUM, evaluate: (c, i, p) => { const g = MOMENTUM.evaluate(c, i, p); return g && m1.sp[map[i]] <= 0.5 ? g : null; } } }, inR = (tr, [a, b]) => tr.filter(x => x.t >= a && x.t < b), rnd = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toFixed(4) : v)), day = t => new Date(t * 1000).toISOString().slice(0, 10);
 const m1 = loadM1([path.join(dir, 'm1_hist.csv'), path.join(dir, 'm1_real.csv')]), { ctx, map } = context(m1), step = 3 * 30.44 * 86400, END = m1.t[m1.n - 1];
+// the old minutes hold only four generated ticks each, so the volume of the M5 bars comes from MT5's own bars (TAI_DumpM5), for all years alike
+if (ids.includes('MOMENTUM')) { const V = new Map(fs.readFileSync(path.join(dir, 'm5_vol.csv'), 'latin1').split('\n').map(l => l.split(',').map(Number)).filter(v => v.length === 6).map(v => [v[0], v[5]])); let miss = 0; for (let i = 0; i < ctx.m5.n; i++) { const v = V.get(ctx.m5.t[i]); if (v === undefined) miss++; ctx.m5.v[i] = v ?? 0; } console.log(`M5 bars ${ctx.m5.n}, without MT5 volume ${miss}`); }
 console.log(`minutes ${m1.n}, ${day(m1.t[0])} to ${day(END)}`);
 // k times the broker's spread, slippage and commission
 const costly = k => { const m = { ...m1, sp: m1.sp.map(x => x * k), ah: m1.ah.map((x, i) => x + (k - 1) * m1.sp[i]), al: m1.al.map((x, i) => x + (k - 1) * m1.sp[i]) }; return { m, cost: { slip: COST.slip * k, commission: COST.commission * k } }; }, X2 = costly(2), X3 = costly(3);
 const boot = (tr, runs = 4000) => { let s = 11; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296), M = []; for (let k = 0; k < runs; k++) { let a = 0; for (let i = 0; i < tr.length; i += 5) { const j = Math.floor(r() * tr.length); for (let b = 0; b < 5 && i + b < tr.length; b++) a += tr[(j + b) % tr.length].r; } M.push(a / tr.length); } M.sort((a, b) => a - b); return { lo: M[Math.floor(runs * 0.025)], hi: M[Math.floor(runs * 0.975)], below0: M.filter(x => x <= 0).length / runs }; };
 const f = s => `n=${String(s.n).padStart(4)} win=${(s.win * 100).toFixed(0)}% PF=${s.pf.toFixed(2)} exp=${s.exp.toFixed(3)}R sum=${s.sum.toFixed(1)}R dd=${s.dd.toFixed(1)}R t=${s.t.toFixed(1)} ${s.usd.toFixed(0)}$`, res = [];
-for (const id of ['RETEST', 'VOLBRK']) {
-  const S = byId[id], all = S.grid.map(p => { const tr = backtest(ctx, m1, map, S, p); return { p, tr, TRAIN: stats(inR(tr, SPLIT.TRAIN)), VALID: stats(inR(tr, SPLIT.VALID)) }; });
+for (const id of ids.split(',')) {
+  const S = LIST[id], all = S.grid.map(p => { const tr = backtest(ctx, m1, map, S, p); return { p, tr, TRAIN: stats(inR(tr, SPLIT.TRAIN)), VALID: stats(inR(tr, SPLIT.VALID)) }; });
   const best = all.reduce((b, a) => (a.TRAIN.n >= 40 && (!b || a.TRAIN.t > b.TRAIN.t) ? a : b), null) || all[0], OOS = stats(inR(best.tr, SPLIT.OOS)), wf = [], win = [];
   for (let a = SPLIT.TRAIN[0]; a + 4 * step <= END + step * 0.5; a += step) { const b = a + 3 * step, z = all.map(q => ({ q, s: stats(inR(q.tr, [a, b])) })).reduce((x, y) => (y.s.n >= 15 && (!x || y.s.t > x.s.t) ? y : x), null); if (!z) continue; const u = inR(z.q.tr, [b, b + step]), q = stats(u); wf.push(...u); win.push({ from: day(b), to: day(b + step), params: z.q.p, n: q.n, exp: q.exp, pf: q.pf }); }
   const W = stats(wf), extra = stats(backtest(ctx, m1, map, S, best.p, { from: SPLIT.OOS[0], extra: 0.2 })), late = best.tr.filter(x => x.t >= SPLIT.VALID[0]), mc = monteCarlo(late), good = all.filter(a => a.TRAIN.exp > 0 && a.VALID.exp > 0).length;
@@ -27,4 +29,4 @@ for (const id of ['RETEST', 'VOLBRK']) {
   console.log('WF windows', win.map(w => `${w.from} ${w.exp.toFixed(2)}`).join(' | ')); console.log(`95% interval of the mean: OOS ${ci.OOS.lo.toFixed(3)}..${ci.OOS.hi.toFixed(3)}R, all ${ci.ALL.lo.toFixed(3)}..${ci.ALL.hi.toFixed(3)}R; chance the mean is <= 0: OOS ${(ci.OOS.below0 * 100).toFixed(1)}%, all ${(ci.ALL.below0 * 100).toFixed(1)}%`);
   console.log('stable sets', good, '/', all.length, '| MC dd95', mc && (mc.dd95 * 100).toFixed(1) + '%', 'loss prob', mc && (mc.lossProb * 100).toFixed(1) + '%'); console.log('MT5 real ticks', JSON.stringify(rnd(mt5)));
 }
-fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'strategy_tests.json'), JSON.stringify({ made: new Date().toISOString(), source: 'MT5 tester export, MetaQuotes-Demo XAUUSD', minutes: m1.n, from: day(m1.t[0]), to: day(END), gates: GATES, cost: COST, strategies: res }));
+fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, outFile), JSON.stringify({ made: new Date().toISOString(), source: 'MT5 tester export, MetaQuotes-Demo XAUUSD', minutes: m1.n, from: day(m1.t[0]), to: day(END), gates: GATES, cost: COST, strategies: res }));
