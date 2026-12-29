@@ -56,3 +56,9 @@ Sinov natijasi **3/8** (`../backtests/2026-12-29_momentum_5m_8_gates.md`), shuni
 2. Robot: `tester\live_experiment_momentum.ini` (`InpAllowed=RETEST,VOLBRK,MOMENTUM`)
 
 Bu so'zsiz `on` faqat RETEST va VOLBRK'ni ochadi.
+
+### DEMO tajribasi (1–2 kun)
+
+- Yoqish (faqat egasining yozma ruxsati bilan): `node experiment.mjs on --egasi-ruxsat-berdi --kun=2`, keyin MT5 `tester\live_experiment.ini` bilan. Ko'pi bilan 2 kun. Kunlik chegaralar har kuni alohida hisoblanadi.
+- Har bir agentning holati, qarori, sababi va hisoblash vaqti: `data/log/<sana>.jsonl`.
+- Hisobot: `node report.mjs`. Faqat MT5 bitimlari va jonli logdan olinadi, simulyatsiya kirmaydi. Savdolar, BUY/SELL, strategiyalar, spred, komissiya, slippage, pasayish, 12 agent sifati va buzilgan qoidalar.
