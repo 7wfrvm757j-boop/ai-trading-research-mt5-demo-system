@@ -29,7 +29,9 @@ function supports(s) {
   return { stance: side(d), summary: `Yaqin support ${dn[0] ? p2(dn[0].price) : '-'}, resistance ${up[0] ? p2(up[0].price) : '-'}.`, evidence: ['Resistance: ' + up.slice(0, 4).map(t).join('; '), 'Support: ' + dn.slice(0, 4).map(t).join('; ')], reason: d ? `Narx ${d > 0 ? 'support' : 'resistance'} yonida (M15 ATR yarmidan yaqin)` : 'Narx darajalar orasida yoki ikkalasiga ham yaqin', data: { up: up.slice(0, 5), down: dn.slice(0, 5) } };
 }
 function liquidity(s) {
-  const v = view(s, 'M15'), q = sweeps(v.b, v.s, 12), lo = q.filter(x => x.dir > 0), hi = q.filter(x => x.dir < 0), d = lo.length && !hi.length ? 1 : hi.length && !lo.length ? -1 : 0;
+  const v = view(s, 'M15'), b = v.b;
+  // a level that two earlier bars had already closed beyond was broken, not swept (found by Claude in the live check of 2026-12-29)
+  const taken = x => { const j = b.t.indexOf(x.t); return j < 2 || [1, 2].some(k => (b.c[j - k] - x.level) * x.dir >= 0); }, q = sweeps(b, v.s, 12).filter(taken), lo = q.filter(x => x.dir > 0), hi = q.filter(x => x.dir < 0), d = lo.length && !hi.length ? 1 : hi.length && !lo.length ? -1 : 0;
   return { stance: side(d), summary: q.length ? `3 soatda pastda ${lo.length}, tepada ${hi.length} marta likvidlik olingan.` : '3 soatda likvidlik olinmagan.', evidence: q.length ? q.slice(-4).map(x => `${x.dir > 0 ? 'Pastdagi' : 'Tepadagi'} ${p2(x.level)} teshildi (${p2(x.extreme)}) va qaytdi, ${hm(x.t)} server`) : ["M15 da teshib qaytish yo'q"], reason: d ? 'Faqat bir tomonda likvidlik olingan' : q.length ? 'Ikki tomonda ham olingan, yo\'nalish yo\'q' : "Dalil yo'q", data: { low: lo.length, high: hi.length } };
 }
 function momentum(s) {
