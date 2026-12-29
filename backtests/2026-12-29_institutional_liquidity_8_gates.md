@@ -20,7 +20,7 @@ Muhrlashdan oldin bitta tuzatish kiritilgan: birinchi nusxa setupni juda erta be
 
 ## Ma'lumot va xarajat
 MT5 (MetaQuotes-Demo) XAUUSD, 2023-06-01 … 2026-12-25, 1 252 578 daqiqa. **Real tiklar faqat 2025-12-01 dan** (OOS davri), undan oldin MT5 M1 shamlari. OOS real tiklardan yig'ilgan daqiqalik bid va ask chekkalarida hisoblangan, MT5 testerida tikma-tik o'ynatilmagan.
-Broker spredi, slippage 0.05 $ (SL va muddat tugashida modeldagidek), komissiya 0.06 $/oz (demoda aslida 0).
+Broker spredi, slippage 0.05 $ SL da (kirish limit order, unda slippage yo'q), komissiya 0.06 $/oz (demoda aslida 0).
 
 ## Imkoniyatlar soni (3.57 yil)
 1954 sweep → 631 MSS → 337 displacement + FVG → 105 signalga hamma agent rozi → 62 savdo. Qolgan 43 signalda savdo bo'lmagan: limit narxi to'lmagan yoki oldingi order/pozitsiya band bo'lgan.
@@ -45,7 +45,7 @@ Haftasiga 0.57 signal va 0.34 savdo. Real tik davrida 24 signal, 12 savdo.
 
 - OOS yaxshi ko'rinadi, lekin 12 savdo dalil uchun kam (kamida 30 kerak). O'rtachaning 95% oralig'i -0.52R … +2.00R.
 - Jami +168 $ ning hammasi OOS dan; undan oldin -28 $. Riskka nisbatan jami -1.8R.
-- Walk-forward: 52 savdo, PF 0.65, -13.5R, 11 oynadan 4 tasi foydada (bittasi nolda).
+- Walk-forward: 52 savdo, PF 0.65, -13.5R, 11 oynadan 3 tasi foydada, bittasi nolda.
 - Parametrlar: 48 to'plamdan 3 tasi barqaror. TRAIN da 7 tasi, VALID da 13 tasi foydada.
 - Monte Carlo: butun davrda zarar ehtimoli 59%; OOS da savdo kamligi uchun hisoblanmaydi, shart o'tmagan deb olingan.
 - 2x xarajat: hammasi PF 0.87.
