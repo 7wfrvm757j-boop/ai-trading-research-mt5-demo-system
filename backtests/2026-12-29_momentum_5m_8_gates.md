@@ -28,4 +28,4 @@ MT5 (MetaQuotes-Demo), 2023-06-01…2026-12-25, 1.25 mln daqiqa. Hajm MT5'ning o
 - MT5 real tikda alohida qayta o'ynatilmagan.
 
 ## Chastota
-To'liq zanjirda (12 agent, Risk Manager, Claude o'rnida sun'iy tasdiq) 2026-10-01…12-23 da 11 setupdan 2 ta buyruq chiqdi, 9 tasini agentlar kelishmovchiligi to'xtatdi.
+To'liq zanjirda (12 agent, Risk Manager, Claude o'rnida sun'iy tasdiq, 2957 $ balans, bugungi chegaralar) 2026-10-01…12-23 da MT5 narxlari bilan uchala strategiya 66 setup berdi va 16 buyruq chiqdi: 14 RETEST, 1 VOLBRK, 1 MOMENTUM. MT5 testerida (real tik) 15 tasi buyruqqa aynan mos bajarildi, 1 tasi spred 0.59 $ uchun rad etildi. MOMENTUM savdosi: SELL 0.02 lot, TP, +17.92 $. Bitta savdo hech narsani isbotlamaydi.

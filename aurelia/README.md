@@ -45,3 +45,14 @@ Agentlar, Claude, Risk Manager, kunlik chegaralar, Kill Switch va robotning o'z 
 - `test/claude_live.mjs`: haqiqiy Claude chaqiruvi, order ochmaydi.
 
 2026-12-29 tekshiruvi: 6 ta o'tgan holatda haqiqiy Claude 33.6–46.1 soniyada javob berdi: 2 ta SELL, 4 ta NO TRADE (bitta holat ikki marta so'ralgan). U uchta xato topdi (holatdagi lot, limit order masofasi, o'tkazib yuborilgan likvidlik), uchalasi tuzatildi. Hozirgi chegaralar bilan 12 haftalik zanjirda 63 setupdan 16 ta buyruq chiqadi, Claude'ning rad etishlarisiz.
+
+### M5 Momentum Scanner (alohida istisno)
+
+`lib/momentum.mjs`: 1000–2000 punktlik (10–20 $) M5 impuls, ATR, sham tanasi, tik hajm va spred filtri, keyin qaytish, retest yoki davomiylik tasdig'i. BUY va SELL bitta kod. Panelda va jurnalda har bir impuls, rad etilgan harakat va signal sababi bilan yoziladi.
+
+Sinov natijasi **3/8** (`../backtests/2026-12-29_momentum_5m_8_gates.md`), shuning uchun standart holatda faqat kuzatadi. Order uchun ikkala qulfda alohida istisno kerak:
+
+1. Tizim: `node experiment.mjs on --egasi-ruxsat-berdi --momentum-istisnosi`
+2. Robot: `tester\live_experiment_momentum.ini` (`InpAllowed=RETEST,VOLBRK,MOMENTUM`)
+
+Bu so'zsiz `on` faqat RETEST va VOLBRK'ni ochadi.
