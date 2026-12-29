@@ -52,7 +52,8 @@ string Sha(const string s)
    string x = ""; for(int i = 0; i < ArraySize(r); i++) x += StringFormat("%02x", r[i]); return(x);
   }
 bool Killed() { return(FileIsExist(Path("KILL"), FILE_COMMON) || (!InpSelfTest && !InpFeed && FileIsExist("AURELIA\\KILL", FILE_COMMON))); }
-bool IsDemo() { return(!t_real && AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_DEMO); }
+// the mode reads as demo while no account is open, so a login is needed too
+bool IsDemo() { return(!t_real && AccountInfoInteger(ACCOUNT_LOGIN) > 0 && AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_DEMO); }
 bool Online() { return(!t_offline && (MQLInfoInteger(MQL_TESTER) || TerminalInfoInteger(TERMINAL_CONNECTED) != 0)); }
 bool Allowed(const string s) { return(s != "" && StringFind("," + InpAllowed + ",", "," + s + ",") >= 0); }
 double Limit() { return(MathMin(AccountInfoDouble(ACCOUNT_BALANCE) * MathMin(InpRiskPct, CAP_RISK_PCT) / 100.0, CAP_RISK_USD)); }
@@ -158,7 +159,7 @@ int OnInit()
   }
 void OnDeinit(const int reason) { EventKillTimer(); Comment(""); if(InpSelfTest) TestEnd(); if(InpFeed) FeedEnd(); }
 void OnTimer() { if(InpSelfTest || InpFeed) return; Poll(); Manage(); Status(); }
-void OnTick() { if(InpSelfTest) { SelfTest(); return; } if(InpFeed) Feed(); Manage(); }
+void OnTick() { if(InpSelfTest) { SelfTest(); return; } if(InpFeed) Feed(); static long at = 0; long n = Now(); if(n != at) { at = n; Manage(); } }
 
 //==================== test list, Strategy Tester only ====================
 int T_step = 0, T_ok = 0, T_all = 0, T_no = 0; long T_at = 0; string T_id = "", T_cmd = ""; double T_risk = 0, T_win = 0, T_open = 0, T_sl = 0, T_tp = 0; string T_out = "", T_strat = "TEST";
