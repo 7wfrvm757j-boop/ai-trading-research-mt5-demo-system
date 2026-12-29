@@ -15,7 +15,7 @@ MT5 (TAI_Bridge, faqat o'qiydi) → bitta muzlatilgan snapshot → 12 agent → 
 | Claude qarorini topshirish | `node chief.mjs decide <fayl.json>` |
 | Testlar | `M1_DIR=<m1_real.csv va research.json papkasi> node --test test/aurelia.test.mjs` |
 | Jonli aloqa tekshiruvi (order ochmaydi) | `node test/live_check.mjs` |
-| Robot sinovi, 52 band | MT5 yopiq holda `mt5/selftest.ini` |
+| Robot sinovi, 59 band | MT5 yopiq holda `mt5/selftest.ini` |
 | Butun zanjir sinovi | `node test/chain.mjs <m1 papkasi> <Common\Files\AURELIA\bot_chain>`, keyin `mt5/chain.ini` |
 
 **Agentlar** til modeli emas, hisoblovchi modullar. Har biri bir xil snapshot ID bilan xulosa, dalil va sabab beradi.
@@ -24,7 +24,9 @@ MT5 (TAI_Bridge, faqat o'qiydi) → bitta muzlatilgan snapshot → 12 agent → 
 
 **Strategiyaga ruxsat** ikki joyda alohida: `data/strategy_tests.json` + `research.json` (hamma shart bajarilishi kerak) va robotdagi `InpAllowed` (hozir bo'sh). Ikkalasi bo'lmasa order ochilmaydi.
 
-**Risk chegaralari:** bir savdoga 0.5% va 25 $ dan kichigi, lot ≤ 0.10, kunlik zarar 3%, robotning 1 ta savdosi, hisobda jami 2 ta, spred ≤ 0.50 $, SL majburiy, 22:45 server vaqtida yopish, eng ko'pi 8 soat.
+**Risk chegaralari:** bir savdoga 0.5% va 25 $ dan kichigi, lot ≤ 0.10, kunlik zarar 15 $ (yangi savdoning riski ham shu qoldiqqa sig'ishi kerak), +40 $ dan keyin yangi savdo yo'q, ketma-ket 2 zarardan keyin to'xtash, hisobda jami 1 ta savdo, spred ≤ 0.50 $, SL majburiy, 22:45 server vaqtida yopish, eng ko'pi 8 soat. Bularni panel ham, robot ham alohida tekshiradi.
+
+**Kunlik jurnal:** `data/journal/<sana>.md`, har daqiqada yangilanadi. RETEST va VOLBRK alohida kuzatiladi (simulyatsiya, 0.01 lot, order yuborilmaydi).
 
 **Kill Switch** `AURELIA\bot\KILL` faylini yozadi: yangi order yo'q, kutilayotgan o'z orderi o'chadi, ochiq savdo SL bilan qoladi. Umumiy `AURELIA\KILL` fayli ham robotni to'xtatadi.
 
