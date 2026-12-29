@@ -1,0 +1,18 @@
+{
+  "port": 8788,
+  "riskPct": 0.5,
+  "maxRiskUsd": 25,
+  "maxLot": 0.10,
+  "dailyLossPct": 3,
+  "maxOwnPositions": 1,
+  "maxAccountPositions": 2,
+  "maxSpread": 0.50,
+  "minNetRR": 0.8,
+  "newsMinutes": 30,
+  "bridgeStaleSec": 6,
+  "tickStaleSec": 15,
+  "decisionSec": 300,
+  "commandSec": 60,
+  "magic": 2026400,
+  "claude": { "mode": "manual", "command": "claude", "timeoutSec": 150 }
+}
