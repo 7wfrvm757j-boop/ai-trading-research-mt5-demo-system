@@ -106,7 +106,7 @@ string Validate(const string raw, Cmd &c, MqlTradeRequest &q)
    if(c.lot < SymbolInfoDouble(SYM, SYMBOL_VOLUME_MIN) - 1e-9 || c.lot > CAP_LOT + 1e-9 || MathAbs(c.lot / step - MathRound(c.lot / step)) > 1e-6) return("lot notogri"); double risk = per * c.lot; if(risk > Limit() + 0.005) return("risk limitdan yuqori: " + N(risk) + " / " + N(Limit())); if(MathAbs(risk - c.risk) > MathMax(0.5, 0.15 * risk)) return("aytilgan risk mos emas: " + N(c.risk) + " / " + N(risk)); c.risk = risk;
    ZeroMemory(q); q.symbol = SYM; q.volume = c.lot; q.price = NormalizeDouble(e, _Digits); q.sl = NormalizeDouble(c.sl, _Digits); q.tp = NormalizeDouble(c.tp, _Digits); q.magic = InpMagic; q.comment = c.id; q.deviation = 30; long fm = SymbolInfoInteger(SYM, SYMBOL_FILLING_MODE);
    if(c.lim) { q.action = TRADE_ACTION_PENDING; q.type = c.dir > 0 ? ORDER_TYPE_BUY_LIMIT : ORDER_TYPE_SELL_LIMIT; q.type_filling = ORDER_FILLING_RETURN; q.type_time = ORDER_TIME_SPECIFIED; q.expiration = (datetime)c.exp; }
-   else { q.action = TRADE_ACTION_DEAL; q.type = c.dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL; q.type_filling = (fm & SYMBOL_FILLING_FOK) ? ORDER_FILLING_FOK : (fm & SYMBOL_FILLING_IOC) ? ORDER_FILLING_IOC : ORDER_FILLING_RETURN; }
+   else { q.action = TRADE_ACTION_DEAL; q.type = c.dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL; q.type_filling = (fm & SYMBOL_FILLING_FOK) != 0 ? ORDER_FILLING_FOK : (fm & SYMBOL_FILLING_IOC) != 0 ? ORDER_FILLING_IOC : ORDER_FILLING_RETURN; }
    MqlTradeCheckResult r = {}; if(!OrderCheck(q, r)) return("broker rad etdi: " + IntegerToString(r.retcode) + " " + r.comment);
    return("");
   }
@@ -125,7 +125,7 @@ void Process(const string raw)
 bool CloseIt(const ulong k, const string why)
   {
    if(!PositionSelectByTicket(k)) return(false); MqlTradeRequest q = {}; MqlTradeResult r = {}; bool buy = PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY; long fm = SymbolInfoInteger(SYM, SYMBOL_FILLING_MODE);
-   q.action = TRADE_ACTION_DEAL; q.position = k; q.symbol = SYM; q.volume = PositionGetDouble(POSITION_VOLUME); q.type = buy ? ORDER_TYPE_SELL : ORDER_TYPE_BUY; q.price = SymbolInfoDouble(SYM, buy ? SYMBOL_BID : SYMBOL_ASK); q.deviation = 100; q.magic = InpMagic; q.type_filling = (fm & SYMBOL_FILLING_FOK) ? ORDER_FILLING_FOK : (fm & SYMBOL_FILLING_IOC) ? ORDER_FILLING_IOC : ORDER_FILLING_RETURN;
+   q.action = TRADE_ACTION_DEAL; q.position = k; q.symbol = SYM; q.volume = PositionGetDouble(POSITION_VOLUME); q.type = buy ? ORDER_TYPE_SELL : ORDER_TYPE_BUY; q.price = SymbolInfoDouble(SYM, buy ? SYMBOL_BID : SYMBOL_ASK); q.deviation = 100; q.magic = InpMagic; q.type_filling = (fm & SYMBOL_FILLING_FOK) != 0 ? ORDER_FILLING_FOK : (fm & SYMBOL_FILLING_IOC) != 0 ? ORDER_FILLING_IOC : ORDER_FILLING_RETURN;
    Print("AURELIA_Robot closes: ", why); return(OrderSend(q, r));
   }
 // only its own trades: the tested exit times, expired orders, a missing stop, and no waiting orders after a kill
@@ -203,7 +203,7 @@ void SelfTest()
    if(st == 21) { Mark("an unfilled order is removed at expiry", OrdersTotal() == 0 && PositionsTotal() == 0, StringFormat("orders %d", OrdersTotal())); string r = Give(Make(-1, true, 5, 2, "", "", true, 7200, 60)); WriteAll("KILL", "test"); Manage(); Mark("kill switch removes the waiting order", r == "PLACED" && OrdersTotal() == 0, StringFormat("%s, orders left %d", r, OrdersTotal())); FileDelete(Path("KILL"), FILE_COMMON); T_step = 22; T_at = now + 60; return; }
    if(st == 22) { OpenOne("a position for the kill test", 1, 12, 2); WriteAll("KILL", "test"); Manage(); Mark("kill switch leaves an open position with its stop", PositionsTotal() == 1 && PositionSelect(SYM) && PositionGetDouble(POSITION_SL) > 0, "open positions " + IntegerToString(PositionsTotal())); FileDelete(Path("KILL"), FILE_COMMON); T_step = 23; return; }
    if(st == 23) { if(PositionsTotal() == 0) { string how = ""; double p = LastProfit(how); long h = now - T_at; Mark("position ends by stop, target or time limit", how != "DEAL_REASON_EXPERT" || h >= MAXHOLD - 60 || sec >= FLAT, StringFormat("%s after %d min, %s", how, (int)(h / 60), N(p))); T_step = 24; T_at = now + 60; } return; }
-   if(st == 24) { double d = DayResult(); if(d >= 0) { if(Count(false) == 0 && T_no < 400) { OpenOne("trade to reach a losing day", T_no % 2 ? 1 : -1, 3, 3); T_step = 25; } return; } t_day = -d / AccountInfoDouble(ACCOUNT_BALANCE) * 100 * 0.5; Refuse("daily loss limit", Make(1, false, 5, 2), "kunlik zarar"); t_day = 0; T_step = 26; return; }
+   if(st == 24) { double d = DayResult(); if(d >= 0) { if(Count(false) == 0 && T_no < 400) { OpenOne("trade to reach a losing day", T_no % 2 == 1 ? 1 : -1, 3, 3); T_step = 25; } return; } t_day = -d / AccountInfoDouble(ACCOUNT_BALANCE) * 100 * 0.5; Refuse("daily loss limit", Make(1, false, 5, 2), "kunlik zarar"); t_day = 0; T_step = 26; return; }
    if(st == 25) { if(PositionsTotal() == 0) { Closed("that trade closes as planned"); T_step = 24; T_at = now + 60; } return; }
    // the two time limits: a wide trade is opened on each day until one is still open when the limit comes
    if(st == 26 || st == 28)
