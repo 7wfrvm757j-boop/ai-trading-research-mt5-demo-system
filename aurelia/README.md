@@ -31,3 +31,17 @@ MT5 (TAI_Bridge, faqat o'qiydi) → bitta muzlatilgan snapshot → 12 agent → 
 **Kill Switch** `AURELIA\bot\KILL` faylini yozadi: yangi order yo'q, kutilayotgan o'z orderi o'chadi, ochiq savdo SL bilan qoladi. Umumiy `AURELIA\KILL` fayli ham robotni to'xtatadi.
 
 Eski `terminal/` va `TAI_XAU_Multi` o'zgartirilmagan.
+
+## DEMO tajriba rejimi (standart holatda o'chiq)
+
+Sinovdan to'liq o'tmagan RETEST va VOLBRK'ni faqat demo hisobda, egasining yozma ruxsati bilan, bir kunga ochadi. Ikki alohida qulf bor, ikkalasi ochilmasa order bo'lmaydi:
+
+1. Tizim: `node experiment.mjs on --egasi-ruxsat-berdi` (21:00 server vaqtida o'zi tugaydi), `off`, `status`.
+2. Robot: MT5 `tester\live_experiment.ini` bilan ochiladi (`InpAllowed=RETEST,VOLBRK`). Bu qulf o'zi yopilmaydi: kun oxirida MT5 yana `live_aurelia.ini` bilan ochiladi.
+
+Agentlar, Claude, Risk Manager, kunlik chegaralar, Kill Switch va robotning o'z tekshiruvlari o'zgarmaydi. Rejim yoqilganda Claude Code o'zi chaqiriladi, faqat boshqa to'siq qolmaganda.
+
+- `test/live_order.mjs`: bitta 0.01 lotli texnik demo order (SL va TP 3 $ dan), `live_technical.ini` bilan. Ruxsatsiz ishlamaydi.
+- `test/claude_live.mjs`: haqiqiy Claude chaqiruvi, order ochmaydi.
+
+2026-12-29 tekshiruvi: 6 ta o'tgan holatda haqiqiy Claude 33.6–46.1 soniyada javob berdi: 2 ta SELL, 4 ta NO TRADE (bitta holat ikki marta so'ralgan). U uchta xato topdi (holatdagi lot, limit order masofasi, o'tkazib yuborilgan likvidlik), uchalasi tuzatildi. Hozirgi chegaralar bilan 12 haftalik zanjirda 63 setupdan 16 ta buyruq chiqadi, Claude'ning rad etishlarisiz.
