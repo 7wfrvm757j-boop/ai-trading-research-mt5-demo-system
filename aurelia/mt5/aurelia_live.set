@@ -1,0 +1,14 @@
+; AURELIA_Robot on the demo chart. InpAllowed stays empty until a strategy passes every test: then nothing can be traded.
+InpDir=AURELIA\bot
+InpAllowed=
+InpMagic=2026400
+InpRiskPct=0.5
+InpDailyLoss=3.0
+InpMaxSpread=0.50
+InpMinNetRR=0.8
+InpMaxOwn=1
+InpMaxAccount=2
+InpCommandSec=60
+InpTickSec=15
+InpSelfTest=false
+InpFeed=false
