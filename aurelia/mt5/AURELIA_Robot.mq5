@@ -152,7 +152,7 @@ int OnInit()
   {
    if(_Symbol != SYM) { Print("AURELIA_Robot: only XAUUSD"); return(INIT_FAILED); }
    if(AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO) { Print("AURELIA_Robot: not a demo account, it will not run"); return(INIT_FAILED); }
-   if((InpSelfTest || InpFeed) && !MQLInfoInteger(MQL_TESTER)) return(INIT_FAILED); if((InpSelfTest || InpFeed) && InpDir == "AURELIA\\bot") return(INIT_FAILED);
+   if((InpSelfTest || InpFeed) && !MQLInfoInteger(MQL_TESTER)) return(INIT_FAILED); if(InpSelfTest && InpFeed) { Print("AURELIA_Robot: choose one test mode"); return(INIT_FAILED); } if((InpSelfTest || InpFeed) && InpDir == "AURELIA\\bot") return(INIT_FAILED);
    FolderCreate("AURELIA", FILE_COMMON); FolderCreate(InpDir, FILE_COMMON); if(InpFeed) { FileDelete(Path("used.txt"), FILE_COMMON); FileDelete(Path("command.txt"), FILE_COMMON); FileDelete(Path("KILL"), FILE_COMMON); FileDelete(Path("chain.csv"), FILE_COMMON); } if(InpSelfTest) { FileDelete(Path("used.txt"), FILE_COMMON); FileDelete(Path("command.txt"), FILE_COMMON); FileDelete(Path("KILL"), FILE_COMMON); FileDelete(Path("selftest.csv"), FILE_COMMON); }
    string u = ReadAll("used.txt"); if(u != "") g_used = u; g_last = ReadAll("command.txt"); EventSetMillisecondTimer(500); Print("AURELIA_Robot started, allowed strategies: ", InpAllowed == "" ? "none" : InpAllowed); return(INIT_SUCCEEDED);
   }
@@ -218,10 +218,11 @@ void SelfTest()
 void TestEnd() { if(T_step < 99) Mark("the list ran to its end", false, "stopped at step " + IntegerToString(T_step)); else Mark("the list ran to its end", true, "all steps"); T_out += StringFormat("TOTAL;%d of %d passed\n", T_ok, T_all); WriteAll("selftest.csv", T_out); }
 double OnTester() { return(T_all > 0 ? 100.0 * T_ok / T_all : 0); }
 // commands made by the real Node chain for past moments: each is handed over at its own time, then checked against what MT5 really opened
-int F_i = 0; string F_out = "";
+int F_i = 0; string F_out = "", F_next = ""; long F_ts = 0;
 void Feed()
   {
-   long now = Now(); string f = "feed_" + IntegerToString(F_i) + ".txt", x = ReadAll(f); if(x == "") return; long ts = StringToInteger(Field(x, "timestamp")); if(now < ts) return; F_i++;
+   long now = Now(); if(F_next == "") { if(F_ts < 0) return; F_next = ReadAll("feed_" + IntegerToString(F_i) + ".txt"); if(F_next == "") { F_ts = -1; return; } F_ts = StringToInteger(Field(F_next, "timestamp")); }
+   if(now < F_ts) return; string x = F_next; F_next = ""; F_i++;
    WriteAll("command.txt", x); g_reply = ""; Poll(); string id = Field(x, "signal_id"), got = "nothing opened"; bool same = false; int n = 0;
    for(int i = 0; i < PositionsTotal(); i++) if(PositionGetTicket(i) > 0 && PositionGetString(POSITION_COMMENT) == id)
      { n++; same = N(PositionGetDouble(POSITION_SL)) == Field(x, "sl") && N(PositionGetDouble(POSITION_TP)) == Field(x, "tp") && N(PositionGetDouble(POSITION_VOLUME)) == Field(x, "lot") && (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) == (Field(x, "direction") == "BUY"); got = StringFormat("open %s SL %s TP %s lot %s", N(PositionGetDouble(POSITION_PRICE_OPEN)), N(PositionGetDouble(POSITION_SL)), N(PositionGetDouble(POSITION_TP)), N(PositionGetDouble(POSITION_VOLUME))); }
