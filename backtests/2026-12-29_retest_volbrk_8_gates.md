@@ -1,6 +1,6 @@
 # BOS retest va Volatility breakout: alohida sinov (8 shart)
 
-Shartlar sinovdan oldin yozilgan va keyin o'zgartirilmagan. Ma'lumot: MT5 real tiklaridan 1 252 578 daqiqa, 2023-06-01 – 2026-12-25. Kod: `aurelia/research/two.mjs`.
+Shartlar sinovdan oldin yozilgan va keyin o'zgartirilmagan. Ma'lumot: MT5 testeridan 1 252 578 daqiqa, 2023-06-01 – 2026-12-25; 2025-12-01 dan real tiklar, undan oldin MT5 M1 shamlari (har daqiqada 4 ta hosil qilingan tik). Kod: `aurelia/research/two.mjs`.
 
 | | BOS retest | Volatility breakout |
 |---|---|---|
